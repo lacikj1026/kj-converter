@@ -32,7 +32,7 @@ npm start        # indítás
 npm run dist     # telepítő: dist/KJ-converter-telepito.exe
 ```
 
-A GitHub Actions minden feltöltésnél elkészíti és kipróbálja a telepítőt. Új kiadás: `git tag v1.0.1`, majd `git push --tags`.
+A GitHub Actions minden feltöltésnél elkészíti és kipróbálja a telepítőt. Új kiadás: a Releases oldalon hozz létre egyet új címkével (például `v1.0.1`), a telepítő pár perc múlva magától mellé kerül.
 
 ## Felhasznált programok
 
