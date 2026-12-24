@@ -49,7 +49,7 @@ html,body{height:100%}body{display:grid;grid-template-rows:44px minmax(0,1fr) au
  <svg viewBox="0 0 46 40" fill="none" stroke="currentColor" stroke-width="3"><path d="M0 20h42M26 4l17 16-17 16"/></svg>
  <div class="sheet b" id="sb">MP3</div></div>
  <div class="say"><h1 id="sayh">Drop files to convert</h1><p>Images, video, audio, documents, PDFs, spreadsheets and data. Everything runs on this computer.</p>
- <div class="row"><button id="pick" class="go">Choose files</button><button id="demo">Try with samples</button></div>
+ <div class="row"><button id="merge" hidden>Merge to PDF</button><button id="pick" class="go">Choose files</button><button id="demo">Try with samples</button></div>
  <input type="file" id="file" multiple hidden></div>
 </div>
 <style>
@@ -97,7 +97,6 @@ html,body{height:100%}body{display:grid;grid-template-rows:44px minmax(0,1fr) au
 <label>Save to<select id="dest"><option value="">Downloads\KJ converter</option><option value="*pick">Choose a folder…</option></select></label>
 <button id="open">Open folder</button>
 <span class="sp"></span>
-<button id="merge" hidden>Merge to PDF</button>
 <button id="clear">Clear</button>
 <button id="run" class="go">Convert</button>
 </footer>
