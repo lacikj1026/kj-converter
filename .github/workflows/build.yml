@@ -1,4 +1,4 @@
-name: Telepítő
+name: Installer
 on:
   push:
     branches: [main]
@@ -17,14 +17,15 @@ jobs:
       - run: choco install nsis -y --no-progress
       - run: npm run dist
       - run: npm run test:win
+      - run: ./test/installer.ps1
       - uses: actions/upload-artifact@v4
-        with: { name: KJ-converter-telepito, path: dist/KJ-converter-telepito.exe }
+        with: { name: KJ-converter-setup, path: dist/KJ-converter-setup.exe }
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/KJ-converter-telepito.exe --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/KJ-converter-setup.exe --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/KJ-converter-telepito.exe --title "KJ converter $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/KJ-converter-setup.exe --title "KJ converter $GITHUB_REF_NAME" --generate-notes
           fi

@@ -8,7 +8,7 @@ const temp=ext=>path.join(tmp,`${++n}.${String(ext).replace(/[^a-z0-9]/gi,'')||'
 const inTmp=p=>typeof p==='string'&&path.dirname(path.resolve(p))===tmp;
 async function input(o){if(o.path)return{file:o.path,drop:false};const f=temp(o.e);await fsp.writeFile(f,o.data);return{file:f,drop:true}}
 const size=f=>fsp.stat(f).then(s=>s.size,()=>0);
-function handle(name,fn){ipcMain.handle(name,(ev,o)=>{if(ev.senderFrame!==win?.webContents.mainFrame)throw new Error('tiltott');return fn(o)})}
+function handle(name,fn){ipcMain.handle(name,(ev,o)=>{if(ev.senderFrame!==win?.webContents.mainFrame)throw new Error('forbidden');return fn(o)})}
 function run(exe,args,onErr){return new Promise(ok=>{let log='';const c=child=spawn(exe,args,{windowsHide:true,stdio:['ignore','ignore','pipe']});
   c.stderr.on('data',d=>{const s=d.toString();log=(log.slice(0,6000)+log.slice(6000).slice(-6000))+s;onErr?.(s,log)});
   c.on('error',e=>{child=null;ok({code:-1,log:String(e)})});c.on('close',code=>{child=null;ok({code,log})})})}
@@ -24,23 +24,27 @@ handle('ff',async o=>{const i=await input(o),out=o.ext?temp(o.ext):null;let dur=
 handle('office',async o=>{const f=temp(o.e);if(o.path)await fsp.copyFile(o.path,f);else await fsp.writeFile(f,o.data);
   await run(LO,['-env:UserInstallation='+pathToFileURL(path.join(tmp,'lo')).href,'--headless','--norestore','--convert-to',o.ext,'--outdir',tmp,f]);
   fsp.rm(f,{force:true}).catch(()=>{});const out=f.replace(/[^.]+$/,o.ext);return{tmp:out,size:await size(out)}});
-handle('readTmp',async p=>{if(!inTmp(p))throw new Error('tiltott');const b=await fsp.readFile(p);fsp.rm(p,{force:true}).catch(()=>{});return b});
-handle('save',async o=>{const dir=o.dest==='*dl'||(!o.dest&&!o.near)?app.getPath('downloads'):o.dest||path.dirname(o.near);
+handle('readTmp',async p=>{if(!inTmp(p))throw new Error('forbidden');const b=await fsp.readFile(p);fsp.rm(p,{force:true}).catch(()=>{});return b});
+const home=()=>path.join(app.getPath('downloads'),'KJ converter');
+handle('openDir',async d=>{if(!d)await fsp.mkdir(d=home(),{recursive:true});if(!(await fsp.stat(d).catch(()=>null))?.isDirectory())return'The save folder no longer exists.';return shell.openPath(d)});
+handle('save',async o=>{const dir=o.dest||home();
   let name=path.basename(String(o.name)).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');const e=/\.tar\.gz$/i.test(name)?name.slice(-7):path.extname(name),b=name.slice(0,name.length-e.length);
-  try{for(let i=1;;i++){const p=path.join(dir,i===1?name:`${b} (${i})${e}`);
-    try{if(o.tmp){if(!inTmp(o.tmp))throw new Error('tiltott');await fsp.copyFile(o.tmp,p,fs.constants.COPYFILE_EXCL);fsp.rm(o.tmp,{force:true}).catch(()=>{})}else await fsp.writeFile(p,o.data,{flag:'wx'});
+  try{if(!o.dest)await fsp.mkdir(dir,{recursive:true});for(let i=1;;i++){const p=path.join(dir,i===1?name:`${b} (${i})${e}`);
+    try{if(o.tmp){if(!inTmp(o.tmp))throw new Error('forbidden');await fsp.copyFile(o.tmp,p,fs.constants.COPYFILE_EXCL);fsp.rm(o.tmp,{force:true}).catch(()=>{})}else await fsp.writeFile(p,o.data,{flag:'wx'});
       saved.add(p);return{path:p,name:path.basename(p),size:await size(p)}}
     catch(x){if(x.code!=='EEXIST')throw x}}}
-  catch(x){return{error:({ENOSPC:'Megtelt a lemez.',EACCES:'Ebbe a mappába nem menthetek. Válassz másik mentési helyet.',EPERM:'Ebbe a mappába nem menthetek. Válassz másik mentési helyet.',ENOENT:'A mentési mappa már nem létezik.'})[x.code]||'A mentés nem sikerült: '+x.message}}});
+  catch(x){return{error:({ENOSPC:'The disk is full.',EACCES:'Cannot save to this folder. Choose another location.',EPERM:'Cannot save to this folder. Choose another location.',ENOENT:'The save folder no longer exists.'})[x.code]||'Saving failed: '+x.message}}});
 handle('stop',kill);handle('show',p=>{if(saved.has(p))shell.showItemInFolder(p)});
-handle('pickDir',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],title:'Hová mentsem a kész fájlokat?'});return r.canceled?'':r.filePaths[0]});
-handle('info',()=>({office:!!LO}));
+handle('pickDir',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],title:'Where should converted files be saved?'});return r.canceled?'':r.filePaths[0]});
+// Excel expects ; as the CSV separator where the decimal sign is a comma
+const comma=()=>{try{return(1.5).toLocaleString(app.getSystemLocale()).includes(',')}catch{return false}};
+handle('info',()=>({office:!!LO,sep:comma()?';':','}));
 
 for(const s of['disable-background-networking','disable-component-update'])app.commandLine.appendSwitch(s);
 if(!app.requestSingleInstanceLock())app.quit();else{
 app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
-app.whenReady().then(()=>{tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'konvertalo-')));Menu.setApplicationMenu(null);
-  win=new BrowserWindow({width:1180,height:820,minWidth:420,minHeight:520,title:'KJ converter',backgroundColor:'#ff6a4d',show:false,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,spellcheck:false,nodeIntegration:false}});
+app.whenReady().then(()=>{tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'kj-converter-')));Menu.setApplicationMenu(null);
+  win=new BrowserWindow({width:1180,height:820,minWidth:420,minHeight:520,title:'KJ converter',backgroundColor:'#0a0a0a',titleBarStyle:'hidden',titleBarOverlay:{color:'#0a0a0a',symbolColor:'#ffffff',height:43},show:false,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,spellcheck:false,nodeIntegration:false}});
   win.once('ready-to-show',()=>win.show());win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.on('closed',()=>{win=null});win.loadFile(path.join(__dirname,'index.html'))});
 app.on('window-all-closed',()=>app.quit());
