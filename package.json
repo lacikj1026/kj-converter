@@ -1,0 +1,47 @@
+{
+  "name": "kj-converter",
+  "productName": "KJ converter",
+  "version": "1.0.0",
+  "description": "Fájlkonvertáló Windowsra: kép, videó, hang, dokumentum, PDF, táblázat",
+  "author": "lacikj1026",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "ffmpeg": "node scripts/get-ffmpeg.mjs",
+    "start": "npm run ffmpeg && electron .",
+    "dist": "npm run ffmpeg -- win32 && electron-builder --win dir --x64 && node scripts/installer.mjs",
+    "test:win": "node test/smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "hu.kj.converter",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "bin-win",
+        "to": "bin"
+      }
+    ],
+    "electronLanguages": [
+      "hu",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "executableName": "KJConverter"
+    }
+  }
+}

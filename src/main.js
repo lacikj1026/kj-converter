@@ -1,0 +1,47 @@
+const {app,BrowserWindow,ipcMain,dialog,shell,Menu}=require('electron');
+const path=require('path'),fs=require('fs'),fsp=fs.promises,os=require('os'),{spawn,execFile}=require('child_process'),{pathToFileURL}=require('url');
+const win32=process.platform==='win32';
+const FF=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),app.isPackaged?'bin':win32?'bin-win':'bin-linux',win32?'ffmpeg.exe':'ffmpeg');
+const LO=(win32?[process.env.ProgramFiles,process.env['ProgramFiles(x86)']].filter(Boolean).map(p=>path.join(p,'LibreOffice','program','soffice.exe')):['/usr/bin/soffice']).find(p=>fs.existsSync(p));
+let win,tmp,child=null,n=0;const saved=new Set;
+const temp=ext=>path.join(tmp,`${++n}.${String(ext).replace(/[^a-z0-9]/gi,'')||'bin'}`);
+const inTmp=p=>typeof p==='string'&&path.dirname(path.resolve(p))===tmp;
+async function input(o){if(o.path)return{file:o.path,drop:false};const f=temp(o.e);await fsp.writeFile(f,o.data);return{file:f,drop:true}}
+const size=f=>fsp.stat(f).then(s=>s.size,()=>0);
+function handle(name,fn){ipcMain.handle(name,(ev,o)=>{if(ev.senderFrame!==win?.webContents.mainFrame)throw new Error('tiltott');return fn(o)})}
+function run(exe,args,onErr){return new Promise(ok=>{let log='';const c=child=spawn(exe,args,{windowsHide:true,stdio:['ignore','ignore','pipe']});
+  c.stderr.on('data',d=>{const s=d.toString();log=(log.slice(0,6000)+log.slice(6000).slice(-6000))+s;onErr?.(s,log)});
+  c.on('error',e=>{child=null;ok({code:-1,log:String(e)})});c.on('close',code=>{child=null;ok({code,log})})})}
+function kill(){const c=child;if(!c)return;if(win32)execFile('taskkill',['/pid',String(c.pid),'/t','/f'],{windowsHide:true},()=>{});else c.kill('SIGKILL')}
+
+handle('ff',async o=>{const i=await input(o),out=o.ext?temp(o.ext):null;let dur=0;
+  const r=await run(FF,['-hide_banner','-nostdin','-y','-i',i.file,...o.args,...(out?[out]:[])],(s,log)=>{
+    if(!dur){const d=/Duration: (\d+):(\d+):([\d.]+)/.exec(log);if(d)dur=d[1]*3600+d[2]*60+ +d[3]}
+    const t=[...s.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].pop();if(t&&dur&&out)win?.webContents.send('progress',Math.min(1,(t[1]*3600+t[2]*60+ +t[3])/dur))});
+  if(i.drop)fsp.rm(i.file,{force:true}).catch(()=>{});
+  const sz=out&&r.code===0?await size(out):0;if(out&&!sz)fsp.rm(out,{force:true}).catch(()=>{});
+  return{code:r.code,log:r.log,tmp:out,size:sz}});
+handle('office',async o=>{const f=temp(o.e);if(o.path)await fsp.copyFile(o.path,f);else await fsp.writeFile(f,o.data);
+  await run(LO,['-env:UserInstallation='+pathToFileURL(path.join(tmp,'lo')).href,'--headless','--norestore','--convert-to',o.ext,'--outdir',tmp,f]);
+  fsp.rm(f,{force:true}).catch(()=>{});const out=f.replace(/[^.]+$/,o.ext);return{tmp:out,size:await size(out)}});
+handle('readTmp',async p=>{if(!inTmp(p))throw new Error('tiltott');const b=await fsp.readFile(p);fsp.rm(p,{force:true}).catch(()=>{});return b});
+handle('save',async o=>{const dir=o.dest==='*dl'||(!o.dest&&!o.near)?app.getPath('downloads'):o.dest||path.dirname(o.near);
+  let name=path.basename(String(o.name)).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');const e=/\.tar\.gz$/i.test(name)?name.slice(-7):path.extname(name),b=name.slice(0,name.length-e.length);
+  try{for(let i=1;;i++){const p=path.join(dir,i===1?name:`${b} (${i})${e}`);
+    try{if(o.tmp){if(!inTmp(o.tmp))throw new Error('tiltott');await fsp.copyFile(o.tmp,p,fs.constants.COPYFILE_EXCL);fsp.rm(o.tmp,{force:true}).catch(()=>{})}else await fsp.writeFile(p,o.data,{flag:'wx'});
+      saved.add(p);return{path:p,name:path.basename(p),size:await size(p)}}
+    catch(x){if(x.code!=='EEXIST')throw x}}}
+  catch(x){return{error:({ENOSPC:'Megtelt a lemez.',EACCES:'Ebbe a mappába nem menthetek. Válassz másik mentési helyet.',EPERM:'Ebbe a mappába nem menthetek. Válassz másik mentési helyet.',ENOENT:'A mentési mappa már nem létezik.'})[x.code]||'A mentés nem sikerült: '+x.message}}});
+handle('stop',kill);handle('show',p=>{if(saved.has(p))shell.showItemInFolder(p)});
+handle('pickDir',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],title:'Hová mentsem a kész fájlokat?'});return r.canceled?'':r.filePaths[0]});
+handle('info',()=>({office:!!LO}));
+
+for(const s of['disable-background-networking','disable-component-update'])app.commandLine.appendSwitch(s);
+if(!app.requestSingleInstanceLock())app.quit();else{
+app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+app.whenReady().then(()=>{tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'konvertalo-')));Menu.setApplicationMenu(null);
+  win=new BrowserWindow({width:1180,height:820,minWidth:420,minHeight:520,title:'KJ converter',backgroundColor:'#ff6a4d',show:false,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,spellcheck:false,nodeIntegration:false}});
+  win.once('ready-to-show',()=>win.show());win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.on('closed',()=>{win=null});win.loadFile(path.join(__dirname,'index.html'))});
+app.on('window-all-closed',()=>app.quit());
+app.on('will-quit',()=>{kill();if(tmp)try{fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})}catch{}});}

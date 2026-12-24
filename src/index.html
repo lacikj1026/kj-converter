@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<title>KJ converter</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:;style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self' data:;worker-src blob:;connect-src data: blob:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin-wdth-normal.woff2);font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin-ext-wdth-normal.woff2);font-weight:100 900;font-stretch:62% 125%;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f2b);--ink:light-dark(#1d0f2b,#fbeef0);--soft:light-dark(#ffe9e3,#2f1c42);--line:light-dark(#e3d3d6,#4a3560);--mute:light-dark(#6a5a75,#bfaccb);--coral:#ff6a4d;--plum:#1d0f2b;--go:light-dark(#5b21b6,#c9a6ff);--goink:light-dark(#fff,#1d0f2b);--bad:light-dark(#b3001b,#ff9a9a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1,h2{font-weight:750;font-stretch:115%;line-height:1.08;letter-spacing:-.01em;text-wrap:balance}
+.w{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--go);color:var(--goink);border-color:var(--go)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--coral);color:var(--plum);padding-block:clamp(16px,2.4vw,28px)}
+.top button{background:var(--plum);color:#fff;border-color:var(--plum)}
+.top :focus-visible{outline-color:var(--plum)}
+#drop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,5vw,64px);align-items:center;border:3px dashed #1d0f2b66;border-radius:22px;padding:clamp(20px,4vw,48px);transition:background .15s}
+#drop.over{background:#ffffff55;border-color:var(--plum)}
+.sheets{display:flex;align-items:center;gap:clamp(10px,1.6vw,20px)}
+.sheet{width:clamp(104px,17vw,200px);aspect-ratio:3/4;position:relative;display:flex;align-items:flex-end;padding:9%;font-weight:800;font-stretch:88%;font-size:clamp(28px,4.8vw,56px);line-height:1;clip-path:polygon(0 0,72% 0,100% 21%,100% 100%,0 100%);background:#fff;color:var(--plum)}
+.sheet::after{content:"";position:absolute;right:0;top:0;width:28%;height:21%;background:#1d0f2b2e;clip-path:polygon(0 0,100% 100%,0 100%)}
+.sheet.b{background:var(--plum);color:#fff}.sheet.b::after{background:#ffffff40}
+.sheet.long{font-size:clamp(22px,3.6vw,42px)}
+.sheets svg{width:clamp(24px,4vw,46px);flex:none}
+.say h1{font-size:clamp(28px,4.4vw,50px)}.say p{margin:12px 0 18px;max-width:44ch;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.top .ghost{background:transparent;color:var(--plum)}
+.has #drop{padding-block:16px}.has .sheet{width:clamp(58px,8vw,84px);font-size:clamp(15px,2.2vw,22px)}.has .sheets svg{width:22px}.has .say h1{font-size:clamp(20px,2.6vw,28px)}.has .say p{display:none}.has .say .row{margin-top:12px}
+@media(max-width:640px){body:not(.has) #drop{grid-template-columns:1fr;justify-items:center;text-align:center}body:not(.has) #drop .row{justify-content:center}}
+</style>
+<header class="top"><div class="w">
+<div id="drop">
+ <div class="sheets" aria-hidden="true"><div class="sheet" id="sa">MP4</div>
+ <svg viewBox="0 0 46 40" fill="none" stroke="#1d0f2b" stroke-width="7"><path d="M0 20h38M22 4l17 16-17 16"/></svg>
+ <div class="sheet b" id="sb">MP3</div></div>
+ <div class="say"><h1 id="sayh">Húzd ide a fájljaidat</h1><p>Kép, videó, hang, dokumentum, PDF, táblázat vagy adat. Minden a gépeden történik, internet nélkül.</p>
+ <div class="row"><button id="pick">Fájlok kiválasztása</button><button id="demo" class="ghost">Kipróbálom mintával</button></div>
+ <input type="file" id="file" multiple hidden></div>
+</div></div></header>
+
+<style>
+#work{padding-block:22px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding-bottom:18px;border-bottom:2px solid var(--ink)}
+.bar label{display:grid;gap:3px;font-size:14px;color:var(--mute)}.bar .sp{flex:1}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,230px) 172px 44px;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.ext{background:var(--coral);color:var(--plum);font-weight:800;font-stretch:80%;font-size:16px;height:48px;display:grid;place-items:center;clip-path:polygon(0 0,80% 0,100% 28%,100% 100%,0 100%);overflow:hidden}
+.nm{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:14px;color:var(--mute);overflow-wrap:anywhere}.st.bad{color:var(--bad)}
+.pg{height:6px;background:var(--soft);border-radius:3px;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;width:0;background:var(--coral);transition:width .2s}
+.pg.ind i{width:35%;animation:sl 1.1s infinite linear}@keyframes sl{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+#list select,#list button{width:100%}.x{padding:0;border-color:transparent;font-size:22px;font-weight:400}
+@media(max-width:760px){#list li{grid-template-columns:52px minmax(0,1fr) 44px}#list .inf{grid-column:2}#list .x{grid-column:3;grid-row:1}#list select{grid-column:1/-1}#list .act{grid-column:1/-1}.bar label,.bar select{width:100%}.bar label{flex:1 1 130px}.bar .sp{display:none}.bar>button{flex:1 1 150px}}
+</style>
+<main class="w" id="work" hidden>
+<div class="bar">
+<label>Mindet erre<select id="all"></select></label>
+<label>Minőség<select id="qual"><option value="0">Kis fájl</option><option value="1" selected>Normál</option><option value="2">Legjobb</option></select></label>
+<label>Legnagyobb szélesség<select id="size"><option value="0">Eredeti</option><option value="1920">1920 px</option><option value="1280">1280 px</option><option value="854">854 px</option><option value="480">480 px</option></select></label>
+<label>Mentés helye<select id="dest"><option value="">Az eredeti mellé</option><option value="*dl">Letöltések mappa</option><option value="*pick">Mappa választása…</option></select></label>
+<span class="sp"></span>
+<button id="merge" hidden>Egyetlen PDF-be</button>
+<button id="clear">Lista törlése</button>
+<button id="run" class="go">Konvertálás</button>
+</div>
+<ul id="list"></ul><p id="msg" class="st" role="status" style="margin-top:12px"></p>
+</main>
+
+<style>
+.can{background:var(--soft);padding-block:clamp(28px,4vw,52px)}.can h2{font-size:clamp(24px,3.2vw,36px);margin-bottom:18px}
+.can dl{margin:0}.can dl>div{display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1.2fr);gap:4px 24px;padding:12px 0;border-top:1px solid var(--line)}
+.can dt{font-weight:750}.can dd{margin:0}.can dd b{font-weight:500;color:var(--mute);display:block;font-size:14px}
+.notes{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 32px;font-size:15px}
+@media(max-width:640px){.can dl>div{grid-template-columns:1fr}}
+</style>
+<section class="can"><div class="w"><h2>Miből mi lehet</h2><dl id="matrix"></dl>
+<div class="notes">
+<p>Csak értelmes átalakítás van a listában: egy MP3-ból például nem lesz Word. ZIP és Base64 bármilyen fájlból készíthető.</p>
+<p>A PDF-ből készült Word a szöveget viszi át, a pontos tördelést nem. Beolvasott PDF-nél az oldalak képként kerülnek bele. ODT és RTF fájlba a képek nem mennek át.</p>
+<p id="lo">Word és PowerPoint fájlból akkor lesz pontos tördelésű PDF, ha a gépeden van LibreOffice (ingyenes). Nélküle egyszerűbb elrendezésű PDF készül.</p>
+</div></div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),enc=new TextEncoder;
+/* ---------- formátumok ---------- */
+const S=s=>s.split(' ');
+const V=S('mp4 webm mkv mov avi wmv flv mpg'),A=S('mp3 wav ogg opus flac m4a aac wma aiff'),I=S('png jpg webp avif gif bmp ico tiff svg'),D=S('pdf docx odt rtf epub html md txt'),T=S('xlsx xls ods csv tsv'),J=S('json yaml xml');
+const K={
+image:{n:'Kép',in:S('png jpg jpeg jfif webp gif bmp svg avif ico tif tiff heic heif psd tga dds pcx ppm jp2 exr'),out:[['Kép',I],['Dokumentum',S('pdf docx html')],['Videó',S('mp4 webm')]]},
+video:{n:'Videó',in:S('mp4 m4v mkv webm mov avi wmv flv mpg mpeg 3gp ts mts m2ts vob ogv asf'),out:[['Videó',V],['Hang kinyerése',A],['Kép',S('gif jpg png')]]},
+audio:{n:'Hang',in:S('mp3 wav ogg oga opus flac m4a aac wma aiff aif amr ac3 mka m4b weba caf au'),out:[['Hang',A],['Videó hullámformával',['mp4']]]},
+pdf:{n:'PDF',in:['pdf'],out:[['Dokumentum',D],['Oldalak képként',S('png jpg webp')]]},
+doc:{n:'Dokumentum',in:S('docx odt rtf epub pptx html htm md markdown txt log'),out:[['Dokumentum',D],['Oldalak képként',S('png jpg')]]},
+sheet:{n:'Táblázat',in:S('xlsx xlsm xls ods csv tsv'),out:[['Táblázat',T],['Adat',J],['Dokumentum',D],['Oldalak képként',S('png jpg')]]},
+data:{n:'Adat',in:S('json yaml yml xml'),out:[['Adat',J],['Táblázat',T],['Dokumentum',D]]},
+sub:{n:'Felirat',in:S('srt vtt ass ssa'),out:[['Felirat',S('srt vtt ass')],['Dokumentum',D]]},
+arch:{n:'Archívum',in:S('zip tar gz tgz'),out:[['Archívum',S('zip tar tgz')]]},
+any:{n:'Bármi más',in:[],out:[]}};
+const ALIAS={jpeg:'jpg',jfif:'jpg',tif:'tiff',htm:'html',markdown:'md',yml:'yaml',aif:'aiff',mpeg:'mpg',oga:'ogg'};
+const AGAIN=S('jpg png webp gif mp4 webm mp3');
+const DEF={image:'jpg',video:'mp4',audio:'mp3',pdf:'docx',doc:'pdf',sheet:'csv',data:'csv',sub:'vtt',arch:'zip',any:'zip'};
+const FIRST={jpg:'png',mp4:'mp3',mp3:'wav',csv:'xlsx',json:'xlsx',vtt:'srt',zip:'tar'};
+const extOf=n=>(/\.([^.\/]+)$/.exec(n)||[,''])[1].toLowerCase(),base=n=>n.replace(/\.[^.]+$/,'')||n;
+let LO=false;
+const kindOf=e=>Object.keys(K).find(k=>K[k].in.includes(e))||'any';
+function targets(kind,e){e=ALIAS[e]||e;
+ const g=K[kind].out.map(([n,l])=>[n,l.filter(x=>x!==e||AGAIN.includes(x))]);
+ g.push(['Bármiből',S('zip tgz base64').filter(x=>x!==e&&!(kind==='arch'&&x!=='base64'))]);return g.filter(x=>x[1].length)}
+const label=(t,e)=>t==='base64'?'Base64 szöveg':t==='tgz'?'TAR.GZ':t.toUpperCase()+(t===(ALIAS[e]||e)?' (újratömörítés)':'');
+const kb=n=>n<1e3?n+' B':n<1e6?(n/1e3).toFixed(0)+' kB':n<1e9?(n/1e6).toFixed(1).replace('.',',')+' MB':(n/1e9).toFixed(2).replace('.',',')+' GB';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+class Hiba extends Error{}
+
+/* ---------- könyvtárak: csak akkor töltődnek, amikor kellenek ---------- */
+const LIB={
+jszip:['libs/jszip-dist-jszip.min.js'],xlsx:['libs/xlsx-dist-xlsx.full.min.js'],mammoth:['libs/mammoth-mammoth.browser.min.js'],
+marked:['libs/marked-marked.min.js'],turndown:['libs/turndown-dist-turndown.js','libs/turndown-plugin-gfm-dist-turndown-plugin-gfm.js'],
+yaml:['libs/js-yaml-dist-js-yaml.min.js'],docx:['libs/docx-dist-index.iife.js'],
+pdfmake:['libs/pdfmake-build-pdfmake.min.js','libs/pdfmake-build-vfs_fonts.js'],pdflib:['libs/pdf-lib-dist-pdf-lib.min.js'],
+pdfjs:['libs/pdfjs-dist-build-pdf.min.js','libs/pdfjs-dist-build-pdf.worker.min.js'],heic:['libs/heic2any-dist-heic2any.min.js'],
+utif:['libs/pako-dist-pako.min.js','libs/utif-UTIF.js'],tracer:['libs/imagetracerjs-imagetracer_v1.2.6.js']};
+const loaded={};
+function lib(n){return loaded[n]??=(async()=>{for(const u of LIB[n])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete loaded[n];no(new Hiba('Hiányzik a program egyik része. Telepítsd újra.'))};document.head.append(s)})})()}
+
+/* ---------- FFmpeg ---------- */
+const src=async f=>{const p=app.pathOf(f);return p?{path:p}:{data:new Uint8Array(await f.arrayBuffer())}};
+app.onProgress(p=>cur?.say?.(p,'Konvertálás'));
+const killFF=()=>app.stop();
+async function ffrun(f,e,args,ext){return app.ff({...await src(f),e:e||'bin',args,ext})}
+/* az eredmény egy ideiglenes fájl a lemezen: {tmp,size}; így a nagy videó nem foglal memóriát */
+async function ffconv(f,e,args,ext,say){say(null,'Konvertálás');
+ const r=await ffrun(f,e,args,ext);if(cur?.stop)throw new Hiba('Megszakítva');
+ if(!r.size){const l=r.log;console.warn(l);
+  throw new Hiba(/does not contain any stream|matches no streams/i.test(l)?'Ebben a fájlban nincs ilyen sáv (például néma a videó).':/No space left/i.test(l)?'Megtelt a lemez.':/Invalid data found|moov atom/i.test(l)?'A fájl sérült, vagy nem az, aminek a neve mutatja.':'Ezt a fájlt nem sikerült átalakítani.')}
+ return{tmp:r.tmp,size:r.size}}
+const blobFrom=async r=>r.tmp?new Blob([await app.readTmp(r.tmp)]):r;
+const opt=()=>({q:+$('qual').value,w:+$('size').value});
+function audioArgs(t,q){const b=[96,192,320][q]+'k';return['-vn','-map','0:a:0',...{mp3:['-c:a','libmp3lame','-b:a',b],wav:['-c:a','pcm_s16le'],ogg:['-c:a','libvorbis','-q:a',[2,5,8][q]+''],opus:['-c:a','libopus','-ar','48000','-b:a',[48,96,160][q]+'k'],flac:['-c:a','flac'],m4a:['-c:a','aac','-b:a',b],aac:['-c:a','aac','-b:a',b],wma:['-c:a','wmav2','-b:a',[96,160,192][q]+'k'],aiff:['-c:a','pcm_s16be']}[t]]}
+const even=w=>w?`scale=trunc(min(${w}\\,iw)/2)*2:-2`:'scale=trunc(iw/2)*2:trunc(ih/2)*2';
+function videoArgs(t,q,w){const x=['-c:v','libx264','-preset',q===2?'medium':'fast','-crf',[31,24,19][q]+'','-pix_fmt','yuv420p'],ac=['-c:a','aac','-b:a',[96,160,256][q]+'k'],m=['-map','0:v:0','-map','0:a:0?','-vf',even(w)],qv=['-q:v',[9,5,2][q]+''];
+ return[...m,...{mp4:[...x,...ac,'-movflags','+faststart'],mov:[...x,...ac],mkv:[...x,...ac],flv:[...x,...ac,'-ar','44100'],
+ webm:['-c:v','libvpx-vp9','-deadline','good','-cpu-used','5','-row-mt','1','-crf',[40,33,24][q]+'','-b:v','0','-pix_fmt','yuv420p','-c:a','libopus','-ar','48000','-b:a',[64,112,160][q]+'k'],
+ avi:['-c:v','mpeg4',...qv,'-c:a','libmp3lame','-b:a','192k'],wmv:['-c:v','wmv2',...qv,'-c:a','wmav2','-b:a','160k'],mpg:['-c:v','mpeg2video',...qv,'-r','25','-c:a','mp2','-ar','44100','-b:a','192k']}[t]]}
+async function fromVideo(f,e,t,say){const{q,w}=opt();
+ if(A.includes(t))return ffconv(f,e,audioArgs(t,q),t,say);
+ if(t==='gif'){const s=`fps=${[8,12,18][q]},scale=min(${w||480}\\,iw):-1:flags=lanczos`;return ffconv(f,e,['-an','-filter_complex',`[0:v:0]${s},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer`],'gif',say)}
+ if(t==='jpg'||t==='png')return ffconv(f,e,['-an','-map','0:v:0','-vf',(w?even(w)+',':'')+'thumbnail=50','-frames:v','1','-update','1',...(t==='jpg'?['-q:v','2']:[])],t,say);
+ if(S('mp4 mov mkv').includes(t)&&!w&&q>0&&t!==e){ // ha a tartalom már jó, csak a tárolót cseréljük: pillanatok alatt kész, minőségromlás nélkül
+  say(null,'Fájl vizsgálata');const p=await ffrun(f,e,[],null),l=p.log,v=/Video: (\w+)[^\n]*/.exec(l),a=/Audio: (\w+)/.exec(l);
+  if(v?.[1]==='h264'&&/yuvj?420p/.test(v[0])&&(!a||/^(aac|mp3)$/.test(a[1])))try{return await ffconv(f,e,['-map','0:v:0','-map','0:a:0?','-c','copy',...(t==='mkv'?[]:['-movflags','+faststart'])],t,say)}catch(x){if(cur?.stop)throw x}}
+ return ffconv(f,e,videoArgs(t,q,w),t,say)}
+async function fromAudio(f,e,t,say){const{q}=opt();
+ if(t==='mp4')return ffconv(f,e,['-filter_complex','[0:a:0]showwaves=s=854x480:mode=cline:rate=20:colors=0xff6a4d,format=yuv420p[v]','-map','[v]','-map','0:a:0','-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','192k','-shortest'],'mp4',say);
+ return ffconv(f,e,audioArgs(t,q),t,say)}
+
+/* ---------- képek ---------- */
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const loadImg=b=>new Promise((ok,no)=>{const u=URL.createObjectURL(b),i=new Image;i.onload=()=>{ok(i);setTimeout(()=>URL.revokeObjectURL(u),5e3)};i.onerror=()=>no(new Hiba('Ezt a képet nem lehet beolvasni.'));i.src=u});
+async function toCanvas(f,e,say,w=opt().w){let im;
+ if(e==='svg'){const d=new DOMParser().parseFromString(await f.text(),'image/svg+xml'),s=d.documentElement,vb=(s.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
+  let W=parseFloat(s.getAttribute('width')),H=parseFloat(s.getAttribute('height'));if(!W||!H||/%/.test(s.getAttribute('width')||'')){W=vb[2]||512;H=vb[3]||512}
+  const k=Math.max(1,1024/Math.max(W,H));s.setAttribute('width',W*k);s.setAttribute('height',H*k);if(vb.length<4)s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  im=await loadImg(new Blob([new XMLSerializer().serializeToString(s)],{type:'image/svg+xml'}))}
+ else if(/^(heic|heif)$/.test(e)){try{im=await createImageBitmap(f)}catch{await lib('heic');let r;try{r=await heic2any({blob:f,toType:'image/png'})}catch(x){throw new Hiba('Ezt a HEIC képet nem lehet beolvasni.')}im=await createImageBitmap([].concat(r)[0])}}
+ else if(/^tiff?$/.test(e)){await lib('utif');const b=await f.arrayBuffer(),p=UTIF.decode(b);UTIF.decodeImage(b,p[0]);const r=UTIF.toRGBA8(p[0]);im=mk(p[0].width,p[0].height);im.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.buffer,r.byteOffset,r.length),p[0].width,p[0].height),0,0)}
+ else try{im=await createImageBitmap(f)}catch{im=await createImageBitmap(await blobFrom(await ffconv(f,e,['-frames:v','1','-update','1'],'png',say)))}
+ const k=w&&im.width>w?w/im.width:1,c=mk(im.width*k,im.height*k),g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);return c}
+const flat=c=>{const o=mk(c.width,c.height),g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,0,0);return o};
+const blobOf=(c,m,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Hiba('A kép túl nagy.')),m,q));
+async function encode(c,t,say){const q=[.6,.85,.95][opt().q];
+ if(t==='jpg')return blobOf(flat(c),'image/jpeg',q);if(t==='png')return blobOf(c,'image/png');
+ if(t==='webp'){const b=await blobOf(c,'image/webp',q);return b.type==='image/webp'?b:ffconv(b,'png',['-c:v','libwebp','-quality',q*100+''],'webp',say)}
+ if(t==='avif')return ffconv(await blobOf(c,'image/png'),'png',['-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2','-c:v','libaom-av1','-still-picture','1','-cpu-used','6','-crf',[40,28,16][opt().q]+'','-pix_fmt','yuv420p'],'avif',say);
+ if(t==='bmp'){const f=flat(c),{width:w,height:h}=f,d=f.getContext('2d').getImageData(0,0,w,h).data,r=(w*3+3)&~3,b=new Uint8Array(54+r*h),v=new DataView(b.buffer);b[0]=66;b[1]=77;v.setUint32(2,b.length,true);v.setUint32(10,54,true);v.setUint32(14,40,true);v.setInt32(18,w,true);v.setInt32(22,h,true);v.setUint16(26,1,true);v.setUint16(28,24,true);v.setUint32(34,r*h,true);
+  for(let y=0;y<h;y++)for(let x=0,o=54+(h-1-y)*r,i=y*w*4;x<w;x++,i+=4){b[o++]=d[i+2];b[o++]=d[i+1];b[o++]=d[i]}return new Blob([b],{type:'image/bmp'})}
+ if(t==='ico'){const im=[];for(const s of[16,32,48,256]){const o=mk(s,s),k=Math.min(s/c.width,s/c.height),g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,(s-c.width*k)/2,(s-c.height*k)/2,c.width*k,c.height*k);im.push([s,new Uint8Array(await(await blobOf(o,'image/png')).arrayBuffer())])}
+  const h=new Uint8Array(6+16*im.length),v=new DataView(h.buffer);v.setUint16(2,1,true);v.setUint16(4,im.length,true);let off=h.length;im.forEach(([s,b],i)=>{const p=6+16*i;h[p]=h[p+1]=s&255;v.setUint16(p+4,1,true);v.setUint16(p+6,32,true);v.setUint32(p+8,b.length,true);v.setUint32(p+12,off,true);off+=b.length});return new Blob([h,...im.map(x=>x[1])],{type:'image/x-icon'})}
+ if(t==='tiff'){await lib('utif');return new Blob([UTIF.encodeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer,c.width,c.height)],{type:'image/tiff'})}
+ if(t==='gif')return ffconv(await blobOf(c,'image/png'),'png',['-filter_complex','split[a][b];[a]palettegen[p];[b][p]paletteuse'],'gif',say);
+ if(t==='svg'){await lib('tracer');const k=Math.min(1,1000/Math.max(c.width,c.height)),s=mk(c.width*k,c.height*k);s.getContext('2d').drawImage(c,0,0,s.width,s.height);return new Blob([ImageTracer.imagedataToSVG(s.getContext('2d').getImageData(0,0,s.width,s.height),{numberofcolors:[8,16,32][opt().q],viewbox:true,scale:1})],{type:'image/svg+xml'})}}
+async function fromImage(f,e,t,say){const{q,w}=opt();
+ if(e==='gif'&&['mp4','webm'].includes(t))return ffconv(f,e,videoArgs(t,q,w),t,say);
+ if(e==='gif'&&t==='gif')return fromVideo(f,e,t,say);
+ const c=await toCanvas(f,e,say);
+ if(t==='pdf')return joinPdf([c]);
+ if(t==='mp4'||t==='webm')return ffconv(await blobOf(flat(c),'image/png'),'png',['-vf',`${even(Math.min(1920,c.width))},loop=125:1:0,setpts=N/25/TB`,...videoArgs(t,q,0).slice(6),'-r','25'],t,say);
+ if(t==='docx'||t==='html'){const url=await dataUrl(await encode(c,c.width*c.height>4e5?'jpg':'png'));return writeDoc(`<p><img src="${url}"></p>`,t,base(f.name),say)}
+ return encode(c,t,say)}
+const dataUrl=b=>new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result);r.readAsDataURL(b)});
+async function joinPdf(items){await lib('pdflib');const{PDFDocument}=PDFLib,d=await PDFDocument.create();
+ for(const c of items){if(c instanceof Blob){let s;try{s=await PDFDocument.load(await c.arrayBuffer())}catch{throw new Hiba('Az egyik PDF jelszavas vagy sérült.')}(await d.copyPages(s,s.getPageIndices())).forEach(p=>d.addPage(p));continue}
+  const im=await d.embedJpg(await(await encode(c,'jpg')).arrayBuffer()),k=Math.min(1,842/Math.max(c.width,c.height)),w=c.width*k,h=c.height*k;d.addPage([w,h]).drawImage(im,{x:0,y:0,width:w,height:h})}
+ return new Blob([await d.save()],{type:'application/pdf'})}
+
+/* ---------- PDF beolvasás ---------- */
+async function openPdf(b){await lib('pdfjs');try{return await pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer()),isEvalSupported:false}).promise}catch(x){throw new Hiba(/password/i.test(x.name+x.message)?'Ez a PDF jelszóval védett.':'Ez a PDF sérült vagy nem olvasható.')}}
+async function pageCanvas(p,scale){const v=p.getViewport({scale}),c=mk(v.width,v.height);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c}
+async function pdfImages(b,t,name,say){const d=await openPdf(b),{q,w}=opt(),out=[];
+ for(let i=1;i<=d.numPages;i++){if(cur?.stop)throw new Hiba('Megszakítva');say(i/d.numPages,`${i}. oldal / ${d.numPages}`);const p=await d.getPage(i),s=w?w/p.getViewport({scale:1}).width:[1.3,2,3][q];out.push([`${name}-${String(i).padStart(3,'0')}.${t}`,await encode(await pageCanvas(p,s),t,say)])}
+ return out.length===1?out[0][1]:{zip:out}}
+async function pdfHtml(b,say){const d=await openPdf(b),pages=[],sizes=[];let chars=0;
+ for(let i=1;i<=d.numPages;i++){if(cur?.stop)throw new Hiba('Megszakítva');say(i/d.numPages,'Szöveg kiolvasása');const p=await d.getPage(i),tc=await p.getTextContent(),lines=[];let l=null;
+  for(const it of tc.items){if(!it.str&&!it.hasEOL)continue;const y=it.transform[5],x=it.transform[4],h=Math.hypot(it.transform[2],it.transform[3])||it.height||10;
+   if(!l||Math.abs(l.y-y)>h*.5){if(!it.str.trim())continue;l={y,x,h,s:'',end:x};lines.push(l)}
+   if(l.s&&x-l.end>h*.18&&!/\s$/.test(l.s)&&!/^\s/.test(it.str))l.s+=' ';l.s+=it.str;l.end=x+it.width;l.h=Math.max(l.h,h)}
+  lines.forEach(x=>{chars+=x.s.length;sizes.push(...Array(Math.ceil(x.s.length/20)).fill(x.h))});pages.push(lines)}
+ if(chars<d.numPages*5){const o=[];for(let i=1;i<=d.numPages;i++){say(i/d.numPages,'Oldalak képként');o.push(`<p><img src="${await dataUrl(await encode(await pageCanvas(await d.getPage(i),1.6),'jpg'))}"></p>`)}return o.join('')}
+ sizes.sort((a,b)=>a-b);const m=sizes[sizes.length>>1]||10;let h='';
+ for(const ls of pages){let par=null;const flush=()=>{if(par){const t=esc(par.s.trim());h+=par.h>m*1.6?`<h1>${t}</h1>`:par.h>m*1.2?`<h2>${t}</h2>`:/^[•●▪–]\s/.test(par.s)?`<ul><li>${esc(par.s.replace(/^\S\s+/,''))}</li></ul>`:`<p>${t}</p>`}par=null};
+  for(const l of ls){const s=l.s.trimEnd();if(par&&(Math.abs(par.h-l.h)>m*.15||par.y-l.y>l.h*1.75||par.y<l.y||l.x-par.x0>l.h||/^[•●▪–]\s/.test(s)))flush();
+   if(!par)par={s,h:l.h,y:l.y,x0:l.x};else{par.s=/[a-záéíóöőúüű]-$/.test(par.s)?par.s.slice(0,-1)+s:par.s+' '+s;par.y=l.y;par.x0=l.x}}flush()}
+ return h}
+
+/* ---------- dokumentum beolvasás → HTML ---------- */
+async function text(f){const b=new Uint8Array(await f.arrayBuffer());if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);if(b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1250').decode(b)}}
+const parse=s=>new DOMParser().parseFromString(s,'text/html'),xml=s=>new DOMParser().parseFromString(s,'application/xml');
+const txtHtml=s=>s.replace(/\r\n?/g,'\n').split(/\n{2,}/).filter(x=>x.trim()).map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('');
+async function unzip(f){await lib('jszip');try{return await JSZip.loadAsync(f)}catch{throw new Hiba('A fájl sérült, vagy nem az, aminek a neve mutatja.')}}
+const need=(z,p)=>{const x=z.file(p);if(!x)throw new Hiba('A fájl sérült, vagy nem az, aminek a neve mutatja.');return x.async('string')};
+function rtfText(s){const cp=(/\\ansicpg(\d+)/.exec(s)||[,'1250'])[1];let dec;try{dec=new TextDecoder('windows-'+cp)}catch{dec=new TextDecoder('windows-1250')}
+ let out='',st=[],skip=false,uc=1,m;const re=/\\([a-z]+)(-?\d+)? ?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n]+)/gi;let eat=0;
+ while(m=re.exec(s)){if(m[5]==='{'){st.push([skip,uc]);continue}if(m[5]==='}'){[skip,uc]=st.pop()||[false,1];continue}
+  if(m[4]==='*'){skip=true;continue}if(m[1]&&/^(fonttbl|colortbl|stylesheet|info|pict|header|footer|headerl|headerr|footerl|footerr|listtable|listoverridetable|themedata|generator)$/.test(m[1])){skip=true;continue}
+  if(skip)continue;
+  if(m[1]){const w=m[1];if(w==='uc')uc=+m[2];else if(w==='u'){out+=String.fromCharCode((+m[2]+65536)%65536);eat=uc}else if(w==='par'||w==='sect'||w==='page')out+='\n\n';else if(w==='line'||w==='row')out+='\n';else if(w==='tab'||w==='cell')out+='\t';else out+=({emdash:'—',endash:'–',lquote:'‘',rquote:'’',ldblquote:'“',rdblquote:'”',bullet:'•'})[w]||''}
+  else if(m[3]){if(eat)eat--;else out+=dec.decode(new Uint8Array([parseInt(m[3],16)]))}
+  else if(m[4])out+=m[4]==='~'?'\u00a0':/[\\{}]/.test(m[4])?m[4]:'';
+  else if(m[6]){const k=Math.min(eat,m[6].length);eat-=k;out+=m[6].slice(k)}}
+ return out}
+async function odtHtml(f){const z=await unzip(f),d=xml(await need(z,'content.xml')),body=d.getElementsByTagName('office:text')[0]||d.documentElement;
+ const inl=n=>[...n.childNodes].map(c=>c.nodeType===3?esc(c.data):c.nodeName==='text:line-break'?'<br>':c.nodeName==='text:tab'?' ':c.nodeName==='text:s'?' '.repeat(+c.getAttribute('text:c')||1):inl(c)).join('');
+ const w=n=>[...n.children].map(c=>{const t=c.nodeName;return t==='text:h'?`<h${Math.min(6,+c.getAttribute('text:outline-level')||1)}>${inl(c)}</h${Math.min(6,+c.getAttribute('text:outline-level')||1)}>`:t==='text:p'?`<p>${inl(c)}</p>`:t==='text:list'?`<ul>${w(c)}</ul>`:t==='text:list-item'?`<li>${w(c)}</li>`:t==='table:table'?`<table>${w(c)}</table>`:t==='table:table-row'?`<tr>${w(c)}</tr>`:t==='table:table-cell'?`<td>${w(c)}</td>`:t.startsWith('text:tracked')?'':w(c)}).join('');return w(body)}
+async function epubHtml(f){const z=await unzip(f),opf=(xml(await need(z,'META-INF/container.xml')).getElementsByTagName('rootfile')[0]||{getAttribute(){}}).getAttribute('full-path');if(!opf)throw new Hiba('Ez az EPUB sérült.');
+ const d=xml(await need(z,opf)),dir=opf.replace(/[^/]*$/,''),items={};[...d.getElementsByTagNameNS('*','item')].forEach(i=>items[i.getAttribute('id')]=i);let h='';
+ for(const r of d.getElementsByTagNameNS('*','itemref')){const it=items[r.getAttribute('idref')];if(!it||/\bnav\b/.test(it.getAttribute('properties')||''))continue;const p=new URL(it.getAttribute('href'),'http://x/'+dir).pathname.slice(1),x=z.file(decodeURIComponent(p));if(!x)continue;const doc=parse((await x.async('string')).replace(/<\?xml[^>]*>/,''));
+  for(const im of doc.querySelectorAll('img')){const q=z.file(decodeURIComponent(new URL(im.getAttribute('src')||'x','http://x/'+p).pathname.slice(1)));if(q)im.src=await dataUrl(new Blob([await q.async('blob')],{type:/png$/i.test(q.name)?'image/png':/gif$/i.test(q.name)?'image/gif':'image/jpeg'}));else im.remove()}h+=doc.body.innerHTML}return h}
+async function pptxHtml(f){const z=await unzip(f),n=Object.keys(z.files).map(x=>/^ppt\/slides\/slide(\d+)\.xml$/.exec(x)).filter(Boolean).sort((a,b)=>a[1]-b[1]);if(!n.length)throw new Hiba('Ez a bemutató sérült vagy üres.');let h='';
+ for(const[i,[p]]of n.entries()){const d=xml(await z.file(p).async('string'));h+=`<h2>${i+1}. dia</h2>`;for(const s of d.getElementsByTagName('a:p')){const t=[...s.getElementsByTagName('a:t')].map(x=>x.textContent).join('');if(t.trim())h+=`<p>${esc(t)}</p>`}}return h}
+async function docHtml(f,e){
+ if(e==='docx'){await lib('mammoth');try{return(await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()})).value}catch{throw new Hiba('Ez a Word fájl sérült, vagy régi .doc formátumú.')}}
+ if(e==='odt')return odtHtml(f);if(e==='epub')return epubHtml(f);if(e==='pptx')return pptxHtml(f);if(e==='rtf')return txtHtml(rtfText(await text(f)));
+ if(/^html?$/.test(e))return text(f);if(/^(md|markdown)$/.test(e)){await lib('marked');return marked.parse(await text(f))}return txtHtml(await text(f))}
+
+/* ---------- HTML → blokkok → dokumentum ---------- */
+function blocks(html){const d=parse(html);d.querySelectorAll('script,style,noscript,template,head,svg').forEach(x=>x.remove());const out=[];let cur=null;
+ const end=()=>{if(cur&&cur.runs.some(r=>r.br||r.s.trim())){while(cur.runs.length&&cur.runs.at(-1).br)cur.runs.pop();out.push(cur)}cur=null};
+ const open=o=>{end();cur={runs:[],...o}};
+ const w=(n,f,l)=>{for(const c of n.childNodes){
+  if(c.nodeType===3){let s=f.pre?c.data:c.data.replace(/[\t\n\r ]+/g,' ');if(!cur){if(!s.trim())continue;cur={t:'p',runs:[]}}if(!f.pre&&(!cur.runs.length||cur.runs.at(-1).br||/\s$/.test(cur.runs.at(-1).s)))s=s.replace(/^ /,'');
+   if(f.pre)s.split('\n').forEach((x,i)=>{if(i)cur.runs.push({br:1,s:''});if(x)cur.runs.push({...f,s:x})});else if(s)cur.runs.push({...f,s});continue}
+  if(c.nodeType!==1)continue;const t=c.tagName;
+  if(/^H[1-6]$/.test(t)){open({t:'h',n:+t[1]});w(c,f,l);end()}
+  else if(t==='BR'){(cur??={t:'p',runs:[]}).runs.push({br:1,s:''})}
+  else if(t==='IMG'){const s=c.getAttribute('src')||'';if(/^data:image\//.test(s)){end();out.push({t:'img',src:s})}}
+  else if(t==='UL'||t==='OL'){end();w(c,f,[...l,{o:t==='OL',i:0}]);end()}
+  else if(t==='LI'){const k=l.at(-1);if(k)k.i++;open({t:'li',d:Math.max(0,l.length-1),o:k?.o,i:k?.i||1});w(c,f,l);end()}
+  else if(t==='TABLE'){end();const rows=[...c.rows].map(r=>[...r.cells].map(x=>({s:x.textContent.replace(/\s+/g,' ').trim(),h:x.tagName==='TH'})));if(rows.length)out.push({t:'table',rows,cols:Math.max(...rows.map(r=>r.length))})}
+  else if(t==='PRE'){open({t:'p'});w(c,{...f,pre:1,code:1},l);end()}
+  else if(t==='HR'){end()}
+  else if(/^(P|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|BLOCKQUOTE|NAV|DT|DD|DL|FIGURE|FIGCAPTION|BODY|FORM|ADDRESS|DETAILS|SUMMARY)$/.test(t)){if(!(cur?.t==='li'&&!cur.runs.length))end();const li=cur;w(c,f,l);if(cur!==li||t!=='P'||cur?.t!=='li')end()}
+  else w(c,{...f,...(/^(B|STRONG)$/.test(t)?{b:1}:/^(I|EM|CITE)$/.test(t)?{i:1}:t==='U'?{u:1}:/^(S|DEL)$/.test(t)?{x:1}:t==='CODE'?{code:1}:t==='A'&&/^https?:/.test(c.getAttribute('href')||'')?{a:c.getAttribute('href')}:{})},l)}};
+ w(d.body,{},[]);end();return out}
+const plain=r=>r.map(x=>x.br?'\n':x.s).join('');
+const imgOf=async s=>loadImg(await(async()=>{const[h,b]=s.split(',');const raw=/base64/.test(h)?atob(b):decodeURIComponent(b);return new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:h.slice(5).split(';')[0]})})());
+async function safeImg(s){try{const i=await imgOf(s),k=Math.min(1,1800/i.naturalWidth),c=mk(i.naturalWidth*k,i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c}catch{return null}}
+async function writeDoc(html,t,title,say,o={}){
+ if(t==='html'){const full=/<html[\s>]/i.test(html);return new Blob([full?html:`<!DOCTYPE html>\n<html lang="hu"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:1rem/1.6 system-ui,sans-serif}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:.3rem .6rem;text-align:left}pre{overflow:auto}</style></head><body>\n${html}\n</body></html>`],{type:'text/html'})}
+ if(t==='md'){await lib('turndown');const td=new TurndownService({headingStyle:'atx',codeBlockStyle:'fenced',bulletListMarker:'-'});td.use(turndownPluginGfm.gfm);td.remove(['script','style']);
+  const d=parse(html);d.querySelectorAll('table').forEach(x=>{const r=x.rows[0];if(r&&!x.tHead){[...r.cells].forEach(c=>{const h=d.createElement('th');h.innerHTML=c.innerHTML;c.replaceWith(h)})}x.querySelectorAll('td p,th p').forEach(p=>p.replaceWith(...p.childNodes))});return new Blob([td.turndown(d.body)],{type:'text/markdown'})}
+ const B=blocks(html);if(!B.length)throw new Hiba('Nem találtam szöveget a fájlban.');
+ if(t==='txt')return new Blob([B.map(b=>b.t==='table'?b.rows.map(r=>r.map(c=>c.s).join('\t')).join('\n'):b.t==='img'?'':(b.t==='li'?'  '.repeat(b.d)+(b.o?b.i+'. ':'- '):'')+plain(b.runs)).filter(Boolean).reduce((a,s,i,l)=>a+(i?(/^\s*(-|\d+\.) /.test(s)&&/^\s*(-|\d+\.) /.test(l[i-1])?'\n':'\n\n'):'')+s,'')],{type:'text/plain'});
+ say(null,'Dokumentum összeállítása');
+ if(t==='pdf'){await lib('pdfmake');const run=r=>r.br?'\n':{text:r.s,bold:!!r.b,italics:!!r.i,...(r.u?{decoration:'underline'}:r.x?{decoration:'lineThrough'}:{}),...(r.a?{link:r.a,color:'#1a4fb4'}:{}),...(r.code?{background:'#f0f0f0'}:{}),...(r.pre?{preserveLeadingSpaces:true}:{})};
+  let wide=0;const body=[];for(const b of B){
+   if(b.t==='h')body.push({text:b.runs.map(run),fontSize:[22,17,14,12.5,11.5,11][b.n-1],bold:true,margin:[0,b.n<3?10:7,0,5]});
+   else if(b.t==='li')body.push({columns:[{width:16,text:b.o?b.i+'.':'•'},{width:'*',text:b.runs.map(run)}],margin:[8+b.d*16,0,0,3]});
+   else if(b.t==='table'){wide=Math.max(wide,b.cols);body.push({table:{headerRows:1,dontBreakRows:b.rows.length<2000,widths:Array(b.cols).fill('*'),body:b.rows.map((r,i)=>Array.from({length:b.cols},(_,j)=>({text:r[j]?.s||'',bold:!!r[j]?.h||(o.head&&i===0),fontSize:b.cols>14?5:b.cols>9?6.5:b.cols>6?8:9.5})))},layout:'lightHorizontalLines',margin:[0,4,0,10]})}
+   else if(b.t==='img'){const c=await safeImg(b.src);if(c)body.push({image:flat(c).toDataURL('image/jpeg',.88),fit:[Math.min(515,c.width*.75),740],margin:[0,4,0,8]})}
+   else body.push({text:b.runs.map(run),margin:[0,0,0,7]})}
+  return new Promise((ok,no)=>{try{pdfMake.createPdf({pageSize:'A4',pageOrientation:wide>6?'landscape':'portrait',pageMargins:[40,44,40,44],info:{title},defaultStyle:{fontSize:11,lineHeight:1.2},content:body}).getBlob(ok)}catch(x){no(x)}})}
+ if(t==='docx'){await lib('docx');const X=docx,run=r=>r.br?new X.TextRun({break:1}):new X.TextRun({text:r.s,bold:!!r.b,italics:!!r.i,strike:!!r.x,...(r.u?{underline:{}}:{}),...(r.code?{font:'Consolas'}:{})}),runs=l=>l.map(r=>r.a?new X.ExternalHyperlink({link:r.a,children:[new X.TextRun({text:r.s,style:'Hyperlink'})]}):run(r)),ch=[];let inst=0;const refs=[];
+  for(const b of B){if(b.t==='h')ch.push(new X.Paragraph({heading:X.HeadingLevel['HEADING_'+b.n],children:runs(b.runs)}));
+   else if(b.t==='li'){if(b.o&&b.d===0&&b.i===1)inst++;ch.push(new X.Paragraph({children:runs(b.runs),...(b.o?{numbering:{reference:'num',level:Math.min(b.d,3),instance:inst}}:{bullet:{level:Math.min(b.d,8)}})}))}
+   else if(b.t==='table'){ch.push(new X.Table({width:{size:100,type:X.WidthType.PERCENTAGE},rows:b.rows.map((r,i)=>new X.TableRow({children:Array.from({length:b.cols},(_,j)=>new X.TableCell({margins:{left:80,right:80,top:40,bottom:40},children:[new X.Paragraph({children:[new X.TextRun({text:r[j]?.s||'',bold:!!r[j]?.h||!!(o.head&&i===0)})]})]}))}))}),new X.Paragraph({children:[]}))}
+   else if(b.t==='img'){const c=await safeImg(b.src);if(c){const k=Math.min(1,600/c.width,860/c.height);ch.push(new X.Paragraph({children:[new X.ImageRun({type:'jpg',data:await(await blobOf(flat(c),'image/jpeg',.9)).arrayBuffer(),transformation:{width:Math.round(c.width*k),height:Math.round(c.height*k)}})]}))}}
+   else ch.push(new X.Paragraph({spacing:{after:140},children:runs(b.runs)}))}
+  return X.Packer.toBlob(new X.Document({title,numbering:{config:[{reference:'num',levels:[0,1,2,3].map(l=>({level:l,format:X.LevelFormat.DECIMAL,text:`%${l+1}.`,alignment:X.AlignmentType.START,style:{paragraph:{indent:{left:720*(l+1),hanging:360}}}}))}]},sections:[{children:ch}]}))}
+ if(t==='rtf'){const u=s=>[...s].map(c=>{if(/[\\{}]/.test(c))return'\\'+c;if(c==='\t')return'\\tab ';if(c<'\x80')return c;return Array.from({length:c.length},(_,i)=>`\\u${c.charCodeAt(i)>32767?c.charCodeAt(i)-65536:c.charCodeAt(i)}?`).join('')}).join(''),rn=l=>l.map(r=>r.br?'\\line ':`{${r.b?'\\b':''}${r.i?'\\i':''}${r.u?'\\ul':''}${r.b||r.i||r.u?' ':''}${u(r.s)}}`).join('');
+  return new Blob(['{\\rtf1\\ansi\\ansicpg1250\\deff0{\\fonttbl{\\f0 Calibri;}}\\fs22\n'+B.map(b=>b.t==='h'?`{\\pard\\sb200\\sa120\\b\\fs${[40,32,28,26,24,22][b.n-1]} ${rn(b.runs)}\\par}`:b.t==='li'?`{\\pard\\li${360*(b.d+1)} ${b.o?b.i+'.':'\\bullet'} \\tab ${rn(b.runs)}\\par}`:b.t==='table'?b.rows.map(r=>`{\\trowd${Array.from({length:b.cols},(_,j)=>`\\cellx${Math.round(9000/b.cols*(j+1))}`).join('')}\\pard\\intbl ${Array.from({length:b.cols},(_,j)=>u(r[j]?.s||'')+'\\cell').join(' ')}\\row}`).join('\n'):b.t==='img'?'':`{\\pard\\sa140 ${rn(b.runs)}\\par}`).join('\n')+'}'],{type:'application/rtf'})}
+ await lib('jszip');const z=new JSZip;
+ if(t==='odt'){const rn=l=>l.map(r=>r.br?'<text:line-break/>':r.b||r.i?`<text:span text:style-name="${r.b?'B':''}${r.i?'I':''}">${esc(r.s)}</text:span>`:esc(r.s)).join('');let k=0;
+  z.file('mimetype','application/vnd.oasis.opendocument.text',{compression:'STORE'});z.file('META-INF/manifest.xml','<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>');
+  const st=(n,p)=>`<style:style style:name="${n}" style:family="text"><style:text-properties ${p}/></style:style>`,H=[20,16,14,12,12,12].map((s,i)=>`<style:style style:name="H${i+1}" style:family="paragraph"><style:paragraph-properties fo:margin-top="0.4cm" fo:margin-bottom="0.2cm"/><style:text-properties fo:font-weight="bold" fo:font-size="${s}pt"/></style:style>`).join('');
+  z.file('content.xml',`<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles>${st('B','fo:font-weight="bold"')}${st('I','fo:font-style="italic"')}${st('BI','fo:font-weight="bold" fo:font-style="italic"')}${H}<style:style style:name="P" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.25cm"/></style:style></office:automatic-styles><office:body><office:text>${B.map(b=>b.t==='h'?`<text:h text:style-name="H${b.n}" text:outline-level="${b.n}">${rn(b.runs)}</text:h>`:b.t==='li'?`<text:p>${b.o?b.i+'.':'•'} ${rn(b.runs)}</text:p>`:b.t==='table'?`<table:table table:name="T${++k}"><table:table-column table:number-columns-repeated="${b.cols}"/>${b.rows.map(r=>`<table:table-row>${Array.from({length:b.cols},(_,j)=>`<table:table-cell office:value-type="string"><text:p>${esc(r[j]?.s||'')}</text:p></table:table-cell>`).join('')}</table:table-row>`).join('')}</table:table>`:b.t==='img'?'':`<text:p text:style-name="P">${rn(b.runs)}</text:p>`).join('')}</office:text></office:body></office:document-content>`);
+  return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.oasis.opendocument.text'})}
+ if(t==='epub'){const id='urn:uuid:'+crypto.randomUUID(),rn=l=>l.map(r=>r.br?'<br/>':`${r.b?'<b>':''}${r.i?'<i>':''}${esc(r.s)}${r.i?'</i>':''}${r.b?'</b>':''}`).join('');let imgs=[];
+  const body=[];for(const b of B)if(b.t==='h')body.push(`<h${b.n}>${rn(b.runs)}</h${b.n}>`);else if(b.t==='li')body.push(`<p style="margin-left:${b.d+1}em">${b.o?b.i+'.':'•'} ${rn(b.runs)}</p>`);else if(b.t==='table')body.push(`<table>${b.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c.s)}</td>`).join('')}</tr>`).join('')}</table>`);else if(b.t==='img'){const c=await safeImg(b.src);if(c){const n=`img${imgs.length}.jpg`;imgs.push(n);z.file('OEBPS/'+n,await blobOf(flat(c),'image/jpeg',.88));body.push(`<p><img src="${n}" alt=""/></p>`)}}else body.push(`<p>${rn(b.runs)}</p>`);
+  const X=(b,h='')=>`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${esc(title)}</title></head><body>${b}</body></html>`;
+  z.file('mimetype','application/epub+zip',{compression:'STORE'});z.file('META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  z.file('OEBPS/text.xhtml',X(body.join('\n')));z.file('OEBPS/nav.xhtml',X(`<nav epub:type="toc"><ol><li><a href="text.xhtml">${esc(title)}</a></li></ol></nav>`));
+  z.file('OEBPS/content.opf',`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">${id}</dc:identifier><dc:title>${esc(title)}</dc:title><dc:language>hu</dc:language><meta property="dcterms:modified">${new Date().toISOString().slice(0,19)}Z</meta></metadata><manifest><item id="t" href="text.xhtml" media-type="application/xhtml+xml"/><item id="n" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${imgs.map((n,i)=>`<item id="i${i}" href="${n}" media-type="image/jpeg"/>`).join('')}</manifest><spine><itemref idref="t"/></spine></package>`);
+  return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/epub+zip'})}}
+async function docOut(html,t,f,say,o){if(['png','jpg'].includes(t)){const p=await writeDoc(html,'pdf',base(f.name),say,o);return pdfImages(p,t,base(f.name),say)}return writeDoc(html,t,base(f.name),say,o)}
+
+/* ---------- táblázat és adat ---------- */
+function x2j(n){const o={};for(const a of n.attributes)o['@'+a.name]=a.value;for(const c of n.children){const v=x2j(c);if(c.nodeName in o)(Array.isArray(o[c.nodeName])?o[c.nodeName]:(o[c.nodeName]=[o[c.nodeName]])).push(v);else o[c.nodeName]=v}
+ const t=[...n.childNodes].filter(c=>c.nodeType===3||c.nodeType===4).map(c=>c.data).join('').trim();if(!Object.keys(o).length)return t;if(t)o['#text']=t;return o}
+function j2x(v,k,p=''){const n=/^[A-Za-z_\u00c0-\u024f][\w.\-\u00c0-\u024f]*$/.test(k)?k:'_'+k.replace(/[^\w.\-\u00c0-\u024f]/g,'_');if(Array.isArray(v))return v.map(x=>j2x(x,k,p)).join('');
+ if(v&&typeof v==='object'&&!(v instanceof Date)){const at=Object.entries(v).filter(([a,b])=>a[0]==='@'&&typeof b!=='object').map(([a,b])=>` ${a.slice(1)}="${esc(b)}"`).join(''),ch=Object.entries(v).filter(([a])=>a[0]!=='@');if(ch.length===1&&ch[0][0]==='#text')return`${p}<${n}${at}>${esc(ch[0][1])}</${n}>\n`;return`${p}<${n}${at}>\n${ch.map(([a,b])=>a==='#text'?p+'  '+esc(b)+'\n':j2x(b,a,p+'  ')).join('')}${p}</${n}>\n`}
+ return`${p}<${n}>${v==null?'':esc(v)}</${n}>\n`}
+async function writeData(v,t){if(t==='json')return new Blob([JSON.stringify(v,null,2)],{type:'application/json'});
+ if(t==='yaml'){await lib('yaml');return new Blob([jsyaml.dump(JSON.parse(JSON.stringify(v)),{lineWidth:-1})],{type:'text/yaml'})}
+ const k=v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v):[];return new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+(k.length===1&&!Array.isArray(v[k[0]])?j2x(v[k[0]],k[0]):j2x(Array.isArray(v)?{sor:v}:v,'adatok'))],{type:'application/xml'})}
+async function readData(f,e){const s=(await text(f)).replace(/^\ufeff/,'');try{if(e==='json')return JSON.parse(s);if(e==='xml'){const d=xml(s);if(d.querySelector('parsererror'))throw 0;return{[d.documentElement.nodeName]:x2j(d.documentElement)}}await lib('yaml');return jsyaml.load(s)}catch(x){if(x instanceof Hiba)throw x;throw new Hiba(`Hibás ${e.toUpperCase()} fájl${x?.message?': '+x.message.split('\n')[0]:''}`)}}
+function tableRows(v){while(v&&typeof v==='object'&&!Array.isArray(v)){const k=Object.keys(v),a=k.filter(x=>Array.isArray(v[x]));if(a.length===1)v=v[a[0]];else if(k.length===1&&typeof v[k[0]]==='object')v=v[k[0]];else break}
+ const fl=(o,p='',r={})=>{for(const[k,x]of Object.entries(o)){if(x&&typeof x==='object'&&!Array.isArray(x)&&!(x instanceof Date))fl(x,p+k+'.',r);else r[p+k]=Array.isArray(x)?JSON.stringify(x):x}return r};
+ if(!Array.isArray(v))return v&&typeof v==='object'?Object.entries(fl(v)).map(([k,x])=>({kulcs:k,érték:x})):[{érték:v}];
+ return v.map(x=>Array.isArray(x)?Object.fromEntries(x.map((y,i)=>[i+1,typeof y==='object'?JSON.stringify(y):y])):x&&typeof x==='object'?fl(x):{érték:x})}
+async function readBook(f,e){await lib('xlsx');try{if(/^[ct]sv$/.test(e)){const s=(await text(f)).replace(/^\ufeff/,''),l=s.split('\n',1)[0],fs=e==='tsv'?'\t':[';',',','\t','|'].sort((a,b)=>l.split(b).length-l.split(a).length)[0];const wb=XLSX.read(s,{type:'string',FS:fs,raw:true}),num=fs===';'||fs==='\t'?/^-?(0|[1-9]\d{0,14})([.,]\d+)?$/:/^-?(0|[1-9]\d{0,14})(\.\d+)?$/;
+ for(const ws of Object.values(wb.Sheets))for(const k in ws){const c=ws[k];if(k[0]!=='!'&&c.t==='s'&&num.test(c.v)){c.v=+c.v.replace(',','.');c.t='n';delete c.w}} /* a 0-val kezdődő (pl. telefon) szöveg marad */
+ return wb}return XLSX.read(await f.arrayBuffer(),{cellDates:true})}catch{throw new Hiba('Ezt a táblázatot nem lehet beolvasni (jelszavas vagy sérült).')}}
+async function writeBook(wb,t,name){const M={xlsx:'xlsx',xls:'biff8',ods:'ods'};if(M[t])return new Blob([XLSX.write(wb,{type:'array',bookType:M[t],compression:true})]);
+ const one=n=>new Blob(['\ufeff'+XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:t==='tsv'?'\t':';',blankrows:false})],{type:'text/csv'});
+ return wb.SheetNames.length===1?one(wb.SheetNames[0]):{zip:wb.SheetNames.map(n=>[`${name}-${n.replace(/[\\/:*?"<>|]/g,'_')}.${t}`,one(n)])}}
+async function fromSheet(f,e,t,say){const wb=await readBook(f,e);
+ if(T.includes(t))return writeBook(wb,t,base(f.name));
+ if(J.includes(t)){const o=Object.fromEntries(wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:null})]));return writeData(wb.SheetNames.length===1?o[wb.SheetNames[0]]:o,t)}
+ const h=wb.SheetNames.map(n=>{const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:'',blankrows:false});return(wb.SheetNames.length>1?`<h2>${esc(n)}</h2>`:'')+`<table>${r.map((x,i)=>`<tr>${x.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`}).join('');
+ return docOut(h,t,f,say,{head:1})}
+async function fromData(f,e,t,say){const v=await readData(f,e);if(J.includes(t))return writeData(v,t);
+ if(T.includes(t)){await lib('xlsx');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(tableRows(v)),'Adatok');return writeBook(wb,t,base(f.name))}
+ return docOut(`<pre>${esc(e==='json'?JSON.stringify(v,null,2):await text(f))}</pre>`,t,f,say)}
+async function fromSub(f,e,t,say){if(S('srt vtt ass').includes(t))return ffconv(new Blob([await text(f)]),e,[],t,say);
+ const s=/^(ass|ssa)$/.test(e)?await(await blobFrom(await ffconv(new Blob([await text(f)]),e,[],'srt',say))).text():await text(f);
+ return docOut(txtHtml(s.replace(/\r/g,'').split(/\n{2,}/).map(b=>b.split('\n').filter(l=>!/-->|^\d+$|^WEBVTT/.test(l.trim())).join('\n').replace(/<[^>]+>|\{\\[^}]*\}/g,'')).filter(x=>x.trim()).join('\n')),t,f,say)}
+
+/* ---------- archívum ---------- */
+const gz=b=>new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).blob(),gunz=async b=>{try{return await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}catch{throw new Hiba('Ez a GZ fájl sérült.')}};
+function untar(b){const u=new Uint8Array(b),d=new TextDecoder,s=(o,l)=>d.decode(u.subarray(o,o+l)).replace(/\0.*$/s,''),r=[];let long='';for(let o=0;o+512<=u.length&&u[o];){const n=s(o,100),z=parseInt(s(o+124,12).trim(),8)||0,t=String.fromCharCode(u[o+156]||48),px=s(o+257,5)==='ustar'?s(o+345,155):'',c=u.subarray(o+512,o+512+z);if(t==='L')long=d.decode(c).replace(/\0.*$/s,'');else if(t==='x')long=(/ path=([^\n]*)\n/.exec(d.decode(c))||[,''])[1];else{if(t==='0')r.push([long||(px?px+'/':'')+n,new Blob([c])]);long=''}o+=512+Math.ceil(z/512)*512}return r}
+async function tar(es){const P=[],hd=(n,z,t)=>{const h=new Uint8Array(512),w=(s,o)=>h.set(enc.encode(s),o);h.set(enc.encode(n).slice(0,100),0);w('0000644\0',100);w('0000000\0',108);w('0000000\0',116);w(z.toString(8).padStart(11,'0')+'\0',124);w(Math.floor(Date.now()/1e3).toString(8).padStart(11,'0')+'\0',136);w('        ',148);w(t,156);w('ustar\x0000',257);w(h.reduce((a,b)=>a+b,0).toString(8).padStart(6,'0')+'\0 ',148);return h},pad=z=>new Uint8Array((512-z%512)%512);
+ for(const[n,b]of es){const nb=enc.encode(n);if(nb.length>100)P.push(hd('././@LongLink',nb.length+1,'L'),nb,new Uint8Array(1),pad(nb.length+1));P.push(hd(n,b.size,'0'),b,pad(b.size))}P.push(new Uint8Array(1024));return new Blob(P)}
+async function zip(es,say){await lib('jszip');const z=new JSZip,seen={};for(let[n,b]of es){if(seen[n])n=base(n)+` (${++seen[n]}).`+extOf(n);else seen[n]=1;z.file(n,b)}return z.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}},m=>say?.(m.percent/100,'Csomagolás'))}
+async function pack(es,t,say){return t==='zip'?zip(es,say):t==='tar'?tar(es):gz(await tar(es))}
+async function fromArch(f,e,t,say){let es;if(e==='zip'){const z=await unzip(f);es=[];for(const x of Object.values(z.files))if(!x.dir)es.push([x.name,await x.async('blob')])}
+ else if(e==='tar')es=untar(await f.arrayBuffer());else{const b=await gunz(f);es=e==='tgz'||/\.tar\.gz$/i.test(f.name)?untar(b):[[base(f.name),new Blob([b])]]}
+ if(!es.length)throw new Hiba('Az archívum üres.');return pack(es,t,say)}
+
+async function office(f,e,t,say){say(null,'LibreOffice dolgozik');const r=await app.office({...await src(f),e,ext:t});if(cur?.stop)throw new Hiba('Megszakítva');if(!r.size)throw new Hiba('A LibreOffice nem tudta átalakítani ezt a fájlt.');return r}
+async function convert(f,t,say){const e=extOf(f.name),k=kindOf(e);
+ if(LO&&/^(doc|ppt|docx|odt|rtf|pptx|odp|xlsx|xls|ods)$/.test(e)&&S('pdf png jpg').includes(t)){const r=await office(f,e,'pdf',say);return t==='pdf'?r:pdfImages(await blobFrom(r),t,base(f.name),say)}
+ if(LO&&/^(doc|ppt|odp)$/.test(e)&&D.includes(t)){const m=e==='doc'?'docx':'pptx';const r=await office(f,e,m,say);if(t===m)return r;return docOut(await docHtml(await blobFrom(r),m),t,f,say)}
+ if(t==='base64')return new Blob([(await dataUrl(f)).split(',')[1]||''],{type:'text/plain'});
+ if(k!=='arch'&&(t==='zip'||t==='tgz'))return pack([[f.name,f]],t,say);
+ if(k==='image')return fromImage(f,e,t,say);if(k==='video')return fromVideo(f,e,t,say);if(k==='audio')return fromAudio(f,e,t,say);
+ if(k==='pdf')return S('png jpg webp').includes(t)?pdfImages(f,t,base(f.name),say):writeDoc(await pdfHtml(f,say),t,base(f.name),say);
+ if(k==='doc')return docOut(await docHtml(f,e),t,f,say);if(k==='sheet')return fromSheet(f,e,t,say);if(k==='data')return fromData(f,e,t,say);if(k==='sub')return fromSub(f,e,t,say);if(k==='arch')return fromArch(f,e,t,say)}
+
+/* ---------- felület ---------- */
+let items=[],cur=null,busy=false;
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+function options(sel,groups,e,val){sel.replaceChildren(...groups.map(([n,l])=>{const g=el('optgroup');g.label=n;g.append(...l.map(t=>el('option',{value:t,textContent:label(t,e)})));return g}));if(val)sel.value=val}
+function add(files){for(const f of files){const e=extOf(f.name),k=kindOf(e),n=ALIAS[e]||e,g=targets(k,e),all=g.flatMap(x=>x[1]);let t=DEF[k];if(t===n)t=FIRST[t]||all[0];if(!all.includes(t))t=all[0];
+  const it={f,e,k,t,s:'új'};it.ui=row(it,g);items.push(it);$('list').append(it.ui.li)}draw()}
+function row(it,g){const u={};u.sel=el('select',{ariaLabel:'Célformátum: '+it.f.name});options(u.sel,g,it.e,it.t);u.sel.onchange=()=>{it.t=u.sel.value;it.s='új';draw()};
+ u.st=el('div',{className:'st'});u.bar=el('i');u.pg=el('div',{className:'pg'},u.bar);u.btn=el('button',{className:'act',onclick:()=>it.s==='kész'?app.show(it.path):it===cur?stop():(it.s='vár',draw(),pump())});
+ u.x=el('button',{className:'x',ariaLabel:'Eltávolítás: '+it.f.name,textContent:'×',onclick:()=>{if(it===cur)stop();items=items.filter(x=>x!==it);u.li.remove();draw()}});
+ u.li=el('li',{},el('div',{className:'ext',textContent:(it.e||'?').slice(0,5).toUpperCase()}),el('div',{className:'inf'},el('div',{className:'nm',textContent:it.f.name,title:it.f.name}),u.st,u.pg),u.sel,u.btn,u.x);return u}
+function sheet(id,t){t=t==='base64'?'B64':t.toUpperCase();$(id).textContent=t;$(id).classList.toggle('long',t.length>4)}
+function draw(){const has=items.length>0;document.body.classList.toggle('has',has);$('work').hidden=!has;$('demo').hidden=has;$('sayh').textContent=has?'Húzz ide még fájlokat':'Húzd ide a fájljaidat';$('pick').textContent=has?'Fájlok hozzáadása':'Fájlok kiválasztása';
+ for(const it of items){const u=it.ui,on=it.s==='fut';u.sel.disabled=on||it.s==='vár';u.pg.hidden=!on;u.st.className='st'+(it.s==='hiba'?' bad':'');
+  u.st.textContent=it.s==='kész'?`Mentve: ${it.name} (${kb(it.f.size)} → ${kb(it.size)})`:it.s==='hiba'?it.err:it.s==='vár'?'Sorban áll':on?it.note||'Dolgozom rajta':`${K[it.k].n}, ${kb(it.f.size)}`;
+  u.btn.textContent=it.s==='kész'?'Mutasd a fájlt':on?'Megállítás':it.s==='hiba'?'Újra':'Konvertálás';u.btn.className='act'+(it.s==='kész'?' go':'');u.btn.disabled=it.s==='vár'}
+ if(has){const i=cur||items[0];sheet('sa',i.e||'?');sheet('sb',i.t);
+  const un=[],m={};for(const it of items)for(const[n,l]of targets(it.k,it.e)){m[n]??=(un.push([n,[]]),un.at(-1)[1]);l.forEach(t=>m[n].includes(t)||m[n].push(t))}
+  const key=JSON.stringify(un);if($('all').dataset.k!==key){options($('all'),un,'');$('all').prepend(el('option',{value:'',textContent:'Válassz…'}));$('all').value='';$('all').dataset.k=key}}
+ $('run').disabled=busy||!items.some(i=>i.s==='új'||i.s==='hiba');$('merge').hidden=items.filter(i=>i.k==='image'||i.k==='pdf').length<2;$('merge').disabled=busy;$('clear').disabled=busy}
+function sayer(it){let last=0;return(p,n)=>{it.note=n+(p!=null&&n==='Konvertálás'?` ${Math.round(p*100)}%`:'');const now=Date.now();if(now-last<80&&p!==1)return;last=now;it.ui.st.textContent=it.note;it.ui.pg.classList.toggle('ind',p==null);it.ui.bar.style.width=p==null?'':p*100+'%'}}
+async function store(o,name,f){const r=await app.save({...(o.tmp?{tmp:o.tmp}:{data:new Uint8Array(await o.arrayBuffer())}),name,near:f?app.pathOf(f):'',dest:$('dest').value});if(r.error)throw new Hiba(r.error);return r}
+async function pump(){if(busy)return;busy=true;
+ for(let it;it=items.find(i=>i.s==='vár');){cur=it;it.stop=false;it.s='fut';it.note='';it.ui.pg.classList.add('ind');it.ui.bar.style.width='';draw();await new Promise(r=>setTimeout(r,30));
+  try{if(!it.f.size)throw new Hiba('A fájl üres.');const say=it.say=sayer(it);let o=await convert(it.f,it.t,say);if(it.stop)throw new Hiba('Megszakítva');const b=base(it.f.name).replace(/\.tar$/i,'');
+   if(o.zip){o=await zip(o.zip,sayer(it));it.name=`${b}-${it.t}.zip`}else it.name=it.t==='base64'?it.f.name+'.base64.txt':it.t==='tgz'?b+'.tar.gz':it.t==='zip'&&it.k!=='arch'?it.f.name+'.zip':b+'.'+it.t;
+   say(null,'Mentés');Object.assign(it,await store(o,it.name,it.f));it.s='kész'}catch(x){if(!(x instanceof Hiba))console.error(x);it.err=x instanceof Hiba?x.message:'Nem sikerült: '+(x?.message||x);it.s='hiba'}
+  cur=null;draw()}
+ busy=false;draw()}
+function stop(){if(!cur)return;cur.stop=true;killFF()}
+$('pick').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+$('run').onclick=()=>{items.forEach(i=>{if(i.s==='új'||i.s==='hiba')i.s='vár'});draw();pump()};
+$('clear').onclick=()=>{items=[];$('list').replaceChildren();$('msg').textContent='';draw()};
+$('all').onchange=e=>{const t=e.target.value;if(!t)return;let miss=0;for(const it of items){if(it.s==='fut'||it.s==='vár')continue;if([...it.ui.sel.options].some(o=>o.value===t)){if(it.t!==t){it.t=it.ui.sel.value=t;it.s='új';it.out=null}}else miss++}$('msg').textContent=miss?`${miss} fájlból nem készíthető ${label(t,'')}, azoknál maradt az eredeti választás.`:'';draw()};
+$('merge').onclick=async()=>{busy=true;draw();$('msg').textContent='PDF összefűzése…';try{const l=[];for(const i of items){if(i.k==='pdf')l.push(i.f);else if(i.k==='image')l.push(await toCanvas(i.f,i.e,()=>{}))}const b=await joinPdf(l);busy=false;draw();{const s=await store(b,'egyesített.pdf',items.find(i=>i.k==='image'||i.k==='pdf').f);$('msg').textContent='Mentve: '+s.name;app.show(s.path)}}catch(x){$('msg').textContent=x.message}busy=false;draw();pump()};
+for(const id of['qual','size']){try{$(id).value=localStorage.getItem('konv-'+id)||$(id).value}catch{}$(id).onchange=()=>{try{localStorage.setItem('konv-'+id,$(id).value)}catch{}items.forEach(i=>{if(i.s==='kész')i.s='új'});draw()}}
+let deep=0;addEventListener('dragenter',e=>{e.preventDefault();deep++;$('drop').classList.add('over')});addEventListener('dragleave',()=>{if(--deep<=0){deep=0;$('drop').classList.remove('over')}});addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();deep=0;$('drop').classList.remove('over');if(e.dataTransfer.files.length)add(e.dataTransfer.files)});addEventListener('paste',e=>{if(e.clipboardData.files.length)add(e.clipboardData.files)});
+$('demo').onclick=async()=>{const c=mk(960,600),g=c.getContext('2d');g.fillStyle='#ff6a4d';g.fillRect(0,0,960,600);g.fillStyle='#1d0f2b';g.beginPath();g.arc(480,300,190,0,7);g.fill();g.fillStyle='#fff';g.font='800 90px Archivo,sans-serif';g.textAlign='center';g.fillText('minta',480,328);
+ add([new File([await blobOf(c,'image/png')],'minta-kép.png'),new File(['# Minta dokumentum\n\nEz egy **rövid** szöveg ékezetekkel: árvíztűrő tükörfúrógép.\n\n- első pont\n- második pont\n'],'minta-szöveg.md'),new File(['név;darab;ár\nalma;3;450\nkörte;5;620\n'],'minta-táblázat.csv')])};
+const matrix=()=>$('matrix').innerHTML=Object.entries(K).filter(([k])=>k!=='any').map(([k,v])=>`<div><dt>${v.n}</dt><dd><b>ebből</b>${v.in.join(', ')}</dd><dd><b>ez lehet</b>${[...new Set(v.out.flatMap(x=>x[1]))].join(', ')}</dd></div>`).join('');
+matrix();
+/* ötletváltó a két lapon, amíg üres a lista */
+const EX=[['MP4','MP3'],['HEIC','JPG'],['DOCX','PDF'],['PNG','ICO'],['PDF','DOCX'],['XLSX','CSV']];let ex=0;
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(items.length)return;ex=(ex+1)%EX.length;sheet('sa',EX[ex][0]);sheet('sb',EX[ex][1])},2600);
+/* mentés helye */
+let lastDest=$('dest').value;
+function addDest(p){if(p&&![...$('dest').options].some(o=>o.value===p))$('dest').options[1].after(el('option',{value:p,textContent:p.split(/[\\/]/).filter(Boolean).pop()||p,title:p}));$('dest').value=p}
+try{const d=localStorage.getItem('konv-dest');if(d){addDest(d);lastDest=d}}catch{}
+$('dest').onchange=async()=>{if($('dest').value==='*pick'){const p=await app.pickDir();if(p)addDest(p);else $('dest').value=lastDest}lastDest=$('dest').value;try{localStorage.setItem('konv-dest',lastDest)}catch{}};
+app.info().then(i=>{LO=i.office;if(LO){K.doc.in.push('doc','ppt','odp');$('lo').textContent='Megtaláltam a LibreOffice-t, ezért a Word, Excel és PowerPoint fájlokból pontos tördelésű PDF készül.'}matrix()});
+draw();
+}
+</script></body></html>
