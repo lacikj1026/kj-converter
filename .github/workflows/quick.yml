@@ -14,5 +14,4 @@ jobs:
           cd build; & 'C:\Program Files (x86)\NSIS\makensis.exe' /INPUTCHARSET UTF8 /V2 /DVERSION=1.1.0 /DASSET=KJ-converter-telepito.exe /DPAYLOAD=..\pay installer.nsi
       - run: ./test/installer.ps1 -Version 1.1.0 -Download
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: dist/shots }
+        run: Get-ChildItem dist\shots\*.png | ForEach-Object { $s=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_)); for($i=0;$i -lt $s.Length;$i+=3000){ Write-Host ('IMG '+$_.BaseName+' '+$s.Substring($i,[Math]::Min(3000,$s.Length-$i))) } }

@@ -170,6 +170,13 @@ Function ${UNP}NewPage
   nsDialogs::Create 1018
   Pop $Page
   SetCtlColors $Page F5F5F5 0A0A0A
+  Call ${UNP}HideButtons
+FunctionEnd
+
+Function ${UNP}HideButtons
+  GetDlgItem $0 $HWNDPARENT 3
+  ShowWindow $0 ${SW_HIDE}
+  EnableWindow $0 0
 FunctionEnd
 
 Function ${UNP}GoNext
@@ -189,6 +196,7 @@ Function ${UNP}IsOpen
 FunctionEnd
 
 Function ${UNP}InstShow
+  Call ${UNP}HideButtons
   FindWindow $0 "#32770" "" $HWNDPARENT
   SetCtlColors $0 F5F5F5 0A0A0A
   GetDlgItem $1 $HWNDPARENT 1018
@@ -252,6 +260,8 @@ FunctionEnd
 
 Function ${UNP}DoneShow
   Call ${UNP}NewPage
+  GetDlgItem $0 $HWNDPARENT 2 ; the window's X needs it
+  EnableWindow $0 1
   ${If} $Action == "remove"
     ${Text} 24u 22u 352u 24u $FBig FFFFFF "KJ converter was removed"
     ${Text} 24u 56u 352u 30u $FText B8B8B8 "Your converted files were not touched."
@@ -267,13 +277,13 @@ FunctionEnd
 
 Function ${UNP}CloseClick
   Pop $0
-  Call ${UNP}CloseSetup
+  Call ${UNP}GoNext
 FunctionEnd
 
 Function ${UNP}OpenApp
   Pop $0
   Exec '"$INSTDIR\KJConverter.exe"'
-  Call ${UNP}CloseSetup
+  Call ${UNP}GoNext
 FunctionEnd
 !macroend
 !insertmacro Shared ""

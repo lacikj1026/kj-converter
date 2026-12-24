@@ -43,7 +43,7 @@ Open; See 'Not installed'; Shot '1-install'; Click 'Install'; Start-Sleep -Milli
 Check (Test-Path "$dir\KJConverter.exe") 'program installed'
 Check ((Get-ItemProperty $key).DisplayVersion -eq $Version) 'version registered'
 Set-ItemProperty $key DisplayVersion '1.0.0'
-Open; See 'Update available'; Start-Sleep 4; Shot '4-update'; Click 'Update'; See '*is ready'; Click 'Close'; Gone
+Open; See 'Update available'; Start-Sleep 4; Shot '4-update'; Click 'Update'; See '*is ready'; [W]::PostMessage((Win), 0x10, 0, 0) | Out-Null; Gone # the window's X
 Check ((Get-ItemProperty $key).DisplayVersion -eq $Version) 'updated'
 Open; See 'KJ converter is installed'; Start-Sleep 4; Shot '5-installed'
 if ($Download) { Click 'Download latest'; Start-Sleep 1; Shot '6-download'; $pid0 = Until { Get-Process | Where-Object { $_.Path -like '*KJ converter update*' } } 'downloaded setup starting' 300; Write-Host 'started:' $pid0.Path; Start-Sleep 2; Stop-Process -Id $pid0.Id -Force; Start-Sleep 1; Open }
