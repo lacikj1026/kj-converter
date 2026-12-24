@@ -33,6 +33,7 @@ InstallDir "$LOCALAPPDATA\Programs\KJConverter"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 AutoCloseWindow true
+InstProgressFlags smooth
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "KJ converter"
 VIAddVersionKey "FileDescription" "KJ converter setup"
@@ -79,31 +80,23 @@ UninstPage custom un.DoneShow
 !define Line "!insertmacro Line"
 
 ; A flat button: a focusable link on top of a filled box. The handle is left in $1.
-!macro Button X W TEXT FG BG EDGE HANDLER
-  ${NSD_CreateLink} ${X} 190u ${W} 22u "${TEXT}"
+!macro Button X W TEXT FG BG HANDLER
+  ${NSD_CreateLink} ${X} 172u ${W} 22u "${TEXT}"
   Pop $1
   SendMessage $1 ${WM_SETFONT} $FBold 1
   SetCtlColors $1 ${FG} ${BG}
   ${NSD_OnClick} $1 ${HANDLER}
-  ${NSD_CreateLabel} ${X} 190u ${W} 22u ""
+  ${NSD_CreateLabel} ${X} 172u ${W} 22u ""
   Pop $2
   SetCtlColors $2 "" ${BG}
   ${NSD_OnClick} $2 ${HANDLER}
-  ${NSD_CreateLabel} ${X} 190u ${W} 22u ""
-  Pop $3
-  SetCtlColors $3 "" ${EDGE}
-  ; box 1 px inside the edge, link centred on the text it holds
+  ; centre the link on its text
   System::Call '*(i,i,i,i)p.r9'
-  System::Call 'user32::GetWindowRect(p$3,p$9)'
+  System::Call 'user32::GetWindowRect(p$2,p$9)'
   System::Call 'user32::MapWindowPoints(p0,p$Page,p$9,i2)'
   System::Call '*$9(i.r4,i.r5,i.r6,i.r7)'
   IntOp $6 $6 - $4
   IntOp $7 $7 - $5
-  IntOp $R4 $4 + 1
-  IntOp $R5 $5 + 1
-  IntOp $R6 $6 - 2
-  IntOp $R7 $7 - 2
-  System::Call 'user32::SetWindowPos(p$2,p0,i$R4,i$R5,i$R6,i$R7,i0x14)'
   System::Call 'user32::GetDC(p$1)p.r8'
   System::Call 'gdi32::SelectObject(p$8,p$FBold)p.R9'
   StrLen $R8 "${TEXT}"
@@ -122,18 +115,26 @@ UninstPage custom un.DoneShow
   System::Call 'user32::SetWindowPos(p$1,p0,iR4,iR5,iR6,iR7,i0x14)'
 !macroend
 !define Primary '!insertmacro Button'
-!define White '0A0A0A FFFFFF FFFFFF'
-!define Dark 'F5F5F5 0A0A0A 6A6A6A'
+!define White '0A0A0A FFFFFF'
+!define Dark 'F5F5F5 2A2A2A'
 
 !macro Shared UNP
 Function ${UNP}Skin
-  CreateFont $FBig "Consolas" 20 700
-  CreateFont $FBold "Consolas" 10 700
-  CreateFont $FText "Consolas" 10 400
+  ; Geist Mono, renamed so that it cannot clash with an installed copy
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\r.ttf" "setup-regular.ttf"
+  File "/oname=$PLUGINSDIR\s.ttf" "setup-semibold.ttf"
+  System::Call 'gdi32::AddFontResourceExW(w"$PLUGINSDIR\r.ttf",i0x10,p0)'
+  System::Call 'gdi32::AddFontResourceExW(w"$PLUGINSDIR\s.ttf",i0x10,p0)'
+  CreateFont $FBig "KJ Mono Semi" 19 400
+  CreateFont $FBold "KJ Mono Semi" 9 400
+  CreateFont $FText "KJ Mono" 9 400
   SetCtlColors $HWNDPARENT F5F5F5 0A0A0A
   System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT,i20,*i1,i4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT,i35,*i0x0A0A0A,i4)' ; Windows 11: title bar in the page colour
+  System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT,i34,*i0x3A3A3A,i4)'
   ; bigger window, only our own page visible
-  System::Call '*(i0,i0,i400,i230)p.r9'
+  System::Call '*(i0,i0,i400,i214)p.r9'
   System::Call 'user32::MapDialogRect(p$HWNDPARENT,p$9)'
   System::Call '*$9(i,i,i.r1,i.r2)'
   System::Call '*$9(i0,i0,ir1,ir2)'
@@ -199,7 +200,18 @@ Function ${UNP}InstShow
   Call ${UNP}HideButtons
   FindWindow $0 "#32770" "" $HWNDPARENT
   SetCtlColors $0 F5F5F5 0A0A0A
-  GetDlgItem $1 $HWNDPARENT 1018
+  StrCpy $1 0
+  ${Do}
+    FindWindow $1 "" "" $0 $1
+    ${If} $1 == 0
+      ${Break}
+    ${EndIf}
+    System::Call 'user32::GetDlgCtrlID(p$1)i.r2'
+    ${If} $2 != 1006
+    ${AndIf} $2 != 1004
+      ShowWindow $1 ${SW_HIDE}
+    ${EndIf}
+  ${Loop}
   System::Call '*(i,i,i,i)p.r9'
   System::Call 'user32::GetClientRect(p$HWNDPARENT,p$9)'
   System::Call '*$9(i,i,i.r2,i.r3)'
@@ -241,7 +253,7 @@ Function ${UNP}ConfirmShow
   Call ${UNP}NewPage
   ${Text} 24u 22u 352u 24u $FBig FFFFFF "Uninstall KJ converter?"
   ${Text} 24u 56u 352u 40u $FText B8B8B8 "The program and its shortcuts will be removed from this computer. Your converted files stay where they are."
-  ${Text} 24u 160u 352u 22u $FText FFFFFF ""
+  ${Text} 24u 142u 352u 22u $FText FFFFFF ""
   StrCpy $LStatus $0
   ${Primary} 24u 110u "Uninstall" ${White} ${UNP}DoRemove
   ${Primary} 142u 110u "Cancel" ${Dark} ${UNP}CancelRemove
@@ -262,6 +274,8 @@ Function ${UNP}DoneShow
   Call ${UNP}NewPage
   GetDlgItem $0 $HWNDPARENT 2 ; the window's X needs it
   EnableWindow $0 1
+  System::Call 'user32::GetSystemMenu(p$HWNDPARENT,i0)p.r1'
+  System::Call 'user32::EnableMenuItem(p$1,i0xF060,i0)'
   ${If} $Action == "remove"
     ${Text} 24u 22u 352u 24u $FBig FFFFFF "KJ converter was removed"
     ${Text} 24u 56u 352u 30u $FText B8B8B8 "Your converted files were not touched."
@@ -539,6 +553,7 @@ Section
   ${EndIf}
 SectionEnd
 Section "Uninstall"
+  SetAutoClose true
   SetDetailsPrint none
   !insertmacro RemoveAll
 SectionEnd
