@@ -1,8 +1,8 @@
 {
   "name": "kj-converter",
   "productName": "KJ converter",
-  "version": "1.0.0",
-  "description": "Fájlkonvertáló Windowsra: kép, videó, hang, dokumentum, PDF, táblázat",
+  "version": "1.1.0",
+  "description": "File converter for Windows: images, video, audio, documents, PDF, spreadsheets",
   "author": "lacikj1026",
   "private": true,
   "main": "src/main.js",

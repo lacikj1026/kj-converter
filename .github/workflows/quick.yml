@@ -1,0 +1,18 @@
+name: Installer test
+on: { push: { branches: [installer-test] } }
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: choco install nsis -y --no-progress
+      - run: |
+          New-Item -ItemType Directory pay\resources,dist -Force | Out-Null
+          Copy-Item C:\Windows\System32\timeout.exe pay\KJConverter.exe
+          $b = New-Object byte[] 60MB; (New-Object Random).NextBytes($b); [IO.File]::WriteAllBytes("$pwd\pay\resources\a.bin", $b)
+          cd build; & 'C:\Program Files (x86)\NSIS\makensis.exe' /INPUTCHARSET UTF8 /V2 /DVERSION=1.1.0 /DASSET=KJ-converter-telepito.exe /DPAYLOAD=..\pay installer.nsi
+      - run: ./test/installer.ps1 -Version 1.1.0 -Download
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: dist/shots }
