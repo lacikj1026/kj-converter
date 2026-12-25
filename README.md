@@ -1,6 +1,6 @@
 # KJ converter
 
-A file converter for Windows. Drop your files in, pick what they should become, done. Everything runs on your own computer; your files are never uploaded.
+A file converter for Windows. Drop your files in, pick what they should become, done. Everything runs on your own computer; your files are never uploaded. The app only goes online to look for updates.
 
 ![KJ converter](docs/screenshot.png)
 
@@ -8,7 +8,7 @@ A file converter for Windows. Drop your files in, pick what they should become, 
 
 Get `KJ-converter-setup.exe` (64-bit Windows) from the [latest release](https://github.com/lacikj1026/kj-converter/releases/latest). It is not code signed, so Windows may show a warning: More info → Run anyway.
 
-Run the same file again later to update, download the latest version or uninstall:
+When a new version is out, an Update button appears in the app. You can also run any setup file again, even an old one: it finds the latest version on GitHub and can update, reinstall or uninstall.
 
 ![KJ converter setup](docs/setup.png)
 

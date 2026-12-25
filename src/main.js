@@ -1,5 +1,5 @@
-const {app,BrowserWindow,ipcMain,dialog,shell,Menu}=require('electron');
-const path=require('path'),fs=require('fs'),fsp=fs.promises,os=require('os'),{spawn,execFile}=require('child_process'),{pathToFileURL}=require('url');
+const {app,BrowserWindow,ipcMain,dialog,shell,Menu,net}=require('electron');
+const path=require('path'),fs=require('fs'),fsp=fs.promises,os=require('os'),{spawn,execFile}=require('child_process'),{pathToFileURL}=require('url'),{createHash}=require('crypto');
 const win32=process.platform==='win32';
 const FF=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),app.isPackaged?'bin':win32?'bin-win':'bin-linux',win32?'ffmpeg.exe':'ffmpeg');
 const LO=(win32?[process.env.ProgramFiles,process.env['ProgramFiles(x86)']].filter(Boolean).map(p=>path.join(p,'LibreOffice','program','soffice.exe')):['/usr/bin/soffice']).find(p=>fs.existsSync(p));
@@ -39,6 +39,24 @@ handle('pickDir',async()=>{const r=await dialog.showOpenDialog(win,{properties:[
 // Excel expects ; as the CSV separator where the decimal sign is a comma
 const comma=()=>{try{return(1.5).toLocaleString(app.getSystemLocale()).includes(',')}catch{return false}};
 handle('info',()=>({office:!!LO,sep:comma()?';':','}));
+
+// ---- updates: asks GitHub for the latest release, downloads its setup and lets it take over ----
+const REPO='lacikj1026/kj-converter',ASSET='KJ-converter-setup.exe';let upd=null;
+const newer=(a,b)=>{a=a.split('.').map(Number);b=b.split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)>(b[i]||0);return false};
+handle('checkUpdate',async()=>{try{
+  const r=await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});if(!r.ok)return'';
+  const j=await r.json(),v=String(j.tag_name).replace(/^v/,''),a=j.assets.find(x=>x.name===ASSET);
+  if(!a||!/^\d+(\.\d+){1,2}$/.test(v)||!newer(v,app.getVersion())||!a.browser_download_url.startsWith(`https://github.com/${REPO}/releases/download/`))return'';
+  upd={url:a.browser_download_url,size:a.size,digest:a.digest};return v}catch{return''}});
+handle('update',async()=>{if(!upd)return'No update found.';
+  try{const dir=path.join(app.getPath('temp'),'KJ converter update'),file=path.join(dir,ASSET);await fsp.rm(dir,{recursive:true,force:true});await fsp.mkdir(dir,{recursive:true});
+    const r=await net.fetch(upd.url);if(!r.ok)throw new Error('HTTP '+r.status);
+    const f=await fsp.open(file+'.part','w'),h=createHash('sha256');let got=0;
+    try{for await(const c of r.body){await f.write(c);h.update(c);got+=c.length;win?.webContents.send('updating',got/upd.size)}}finally{await f.close()}
+    if(got!==upd.size||(upd.digest&&upd.digest!=='sha256:'+h.digest('hex')))throw new Error('incomplete download');
+    await fsp.rename(file+'.part',file);if(!win32)return'Downloaded.';
+    spawn(file,['/update'],{detached:true,stdio:'ignore'}).unref();setTimeout(()=>app.quit(),300);return''}
+  catch(x){return'The update could not be downloaded ('+x.message+').'}});
 
 for(const s of['disable-background-networking','disable-component-update'])app.commandLine.appendSwitch(s);
 if(!app.requestSingleInstanceLock())app.quit();else{

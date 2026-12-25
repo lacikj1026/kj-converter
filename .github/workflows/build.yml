@@ -17,7 +17,15 @@ jobs:
       - run: choco install nsis -y --no-progress
       - run: npm run dist
       - run: npm run test:win
-      - run: ./test/installer.ps1
+      - name: Build a small setup that claims to be an old version
+        run: |
+          New-Item -ItemType Directory old | Out-Null; Copy-Item C:\Windows\System32\timeout.exe old\KJConverter.exe
+          cd build; & 'C:\Program Files (x86)\NSIS\makensis.exe' /INPUTCHARSET UTF8 /V2 /DVERSION=1.0.5 /DPAYLOAD=..\old /DOUT=..\dist\old-setup.exe installer.nsi
+      - run: ./test/installer.ps1 -OldSetup dist\old-setup.exe
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: dist/shots }
       - uses: actions/upload-artifact@v4
         with: { name: KJ-converter-setup, path: dist/KJ-converter-setup.exe }
       - if: startsWith(github.ref, 'refs/tags/v')

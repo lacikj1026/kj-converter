@@ -21,12 +21,12 @@ button:disabled,select:disabled{opacity:.4;cursor:default}
 html,body{height:100%}body{display:grid;grid-template-rows:44px minmax(0,1fr) auto}
 .tb{background:#0a0a0a;color:#fff;display:flex;align-items:stretch;gap:28px;padding:0 150px 0 20px;app-region:drag;border-bottom:1px solid #2e2e2e;font-size:14px}
 .tb b{align-self:center;font-weight:600}.tb nav{display:flex;app-region:no-drag}
-.tb button{background:none;border:0;border-bottom:2px solid transparent;color:#a8a8a8;min-height:0;padding:2px 14px 0}.tb button:hover:not(:disabled){background:#1c1c1c;color:#fff}.tb button[aria-selected=true]{color:#fff;border-color:#fff}.tb :focus-visible{outline-color:#fff;outline-offset:-3px}
+.tb button{background:none;border:0;border-bottom:2px solid transparent;color:#a8a8a8;min-height:0;padding:2px 14px 0}.tb button:hover:not(:disabled){background:#1c1c1c;color:#fff}.tb button[aria-selected=true]{color:#fff;border-color:#fff}.tb #update{app-region:no-drag;margin-left:auto;align-self:center;background:#fff;color:#0a0a0a;min-height:28px;padding:0 12px;font-weight:600;white-space:nowrap}.tb #update:hover:not(:disabled){background:#cfcfcf;color:#0a0a0a}.tb :focus-visible{outline-color:#fff;outline-offset:-3px}
 .view{overflow:auto;padding:20px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
-<header class="tb"><b>KJ converter</b><nav role="tablist"><button role="tab" id="t1" aria-selected="true" aria-controls="v1">Convert</button><button role="tab" id="t2" aria-selected="false" aria-controls="v2">Formats</button></nav></header>
+<header class="tb"><b>KJ converter</b><nav role="tablist"><button role="tab" id="t1" aria-selected="true" aria-controls="v1">Convert</button><button role="tab" id="t2" aria-selected="false" aria-controls="v2">Formats</button></nav><button id="update" hidden></button></header>
 
 <style>
 #v1{display:flex;flex-direction:column}
@@ -429,6 +429,11 @@ function addDest(p){if(p&&![...$('dest').options].some(o=>o.value===p))$('dest')
 try{const d=localStorage.getItem('kj-dest');if(d){addDest(d);lastDest=d}}catch{}
 $('dest').onchange=async()=>{if($('dest').value==='*pick'){const p=await app.pickDir();if(p)addDest(p);else $('dest').value=lastDest}items.forEach(i=>{if(i.s==='done')i.s='new'});draw();lastDest=$('dest').value;try{localStorage.setItem('kj-dest',lastDest)}catch{}};
 app.info().then(i=>{LO=i.office;SEP=i.sep;if(LO){K.doc.in.push('doc','ppt','odp');$('lo').textContent='LibreOffice was found, so Word, Excel and PowerPoint files keep their layout in PDF.'}matrix()});
+/* update button, shown only when GitHub has a newer version */
+app.checkUpdate().then(v=>{if(!v)return;const b=$('update');b.textContent='Update to '+v;b.hidden=false;
+ app.onUpdating(p=>b.textContent=`Downloading ${Math.round(p*100)}%`);
+ b.onclick=async()=>{if(busy){$('t1').click();$('msg').textContent='Wait for the conversion to finish, then update.';return}
+  b.disabled=true;b.textContent='Downloading 0%';const e=await app.update();if(e){b.disabled=false;b.textContent='Update to '+v;$('sayh').textContent=e;$('msg').textContent=e}else b.textContent='Starting setup…'}});
 draw();
 }
 </script></body></html>

@@ -53,6 +53,9 @@ Var Page
 Var LLatest
 Var LStatus
 Var BMain
+Var BMainBox
+Var LHead
+Var Online     ; 1 when GitHub has a newer version than the installed one and this setup
 Var BDown
 Var BRemove
 
@@ -90,7 +93,19 @@ UninstPage custom un.DoneShow
   Pop $2
   SetCtlColors $2 "" ${BG}
   ${NSD_OnClick} $2 ${HANDLER}
-  ; centre the link on its text
+  !ifdef __UNINSTALL__
+    Call un.Center
+  !else
+    Call Center
+  !endif
+!macroend
+!define Primary '!insertmacro Button'
+!define White '0A0A0A FFFFFF'
+!define Dark 'F5F5F5 2A2A2A'
+
+!macro Shared UNP
+; centres link $1 in its box $2
+Function ${UNP}Center
   System::Call '*(i,i,i,i)p.r9'
   System::Call 'user32::GetWindowRect(p$2,p$9)'
   System::Call 'user32::MapWindowPoints(p0,p$Page,p$9,i2)'
@@ -99,8 +114,9 @@ UninstPage custom un.DoneShow
   IntOp $7 $7 - $5
   System::Call 'user32::GetDC(p$1)p.r8'
   System::Call 'gdi32::SelectObject(p$8,p$FBold)p.R9'
-  StrLen $R8 "${TEXT}"
-  System::Call 'gdi32::GetTextExtentPoint32W(p$8,w"${TEXT}",iR8,p$9)'
+  System::Call 'user32::GetWindowTextW(p$1,w.R3,i200)'
+  StrLen $R8 $R3
+  System::Call 'gdi32::GetTextExtentPoint32W(p$8,wR3,iR8,p$9)'
   System::Call 'gdi32::SelectObject(p$8,pR9)'
   System::Call 'user32::ReleaseDC(p$1,p$8)'
   System::Call '*$9(i.R6,i.R7)'
@@ -113,12 +129,8 @@ UninstPage custom un.DoneShow
   IntOp $R5 $R5 / 2
   IntOp $R5 $R5 + $5
   System::Call 'user32::SetWindowPos(p$1,p0,iR4,iR5,iR6,iR7,i0x14)'
-!macroend
-!define Primary '!insertmacro Button'
-!define White '0A0A0A FFFFFF'
-!define Dark 'F5F5F5 2A2A2A'
+FunctionEnd
 
-!macro Shared UNP
 Function ${UNP}Skin
   ; Geist Mono, renamed so that it cannot clash with an installed copy
   InitPluginsDir
@@ -332,17 +344,25 @@ FunctionEnd
 !macroend
 
 Function PanelShow
-  ; started by an older setup that has just downloaded this one
+  ; started by the app or an older setup that has just downloaded this one
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/update" $1
   ${IfNot} ${Errors}
-    Call IsOpen
-    ${If} $0 != 1
-      Abort
-    ${EndIf}
+    ; the app that started this is still closing
+    StrCpy $R1 0
+    ${Do}
+      Call IsOpen
+      ${If} $0 != 1
+        Sleep 500
+        Abort
+      ${EndIf}
+      Sleep 250
+      IntOp $R1 $R1 + 1
+    ${LoopUntil} $R1 > 60
   ${EndIf}
   StrCpy $Action "install"
+  StrCpy $Online 0
   Call NewPage
   ${If} $Old == ""
     ${Text} 24u 22u 352u 24u $FBig FFFFFF "KJ converter"
@@ -354,6 +374,7 @@ Function PanelShow
     ${Else}
       ${Text} 24u 22u 352u 24u $FBig FFFFFF "KJ converter is installed"
     ${EndIf}
+    StrCpy $LHead $0
     !insertmacro Row 62u "Installed" "$Old"
   ${EndIf}
   ${Line} 54u
@@ -374,6 +395,7 @@ Function PanelShow
     ${Primary} 24u 110u "Install ${VERSION}" ${White} MainClick
   ${EndIf}
   StrCpy $BMain $1
+  StrCpy $BMainBox $2
   ${Primary} 145u 110u "Download latest" ${Dark} DownClick
   StrCpy $BDown $1
   StrCpy $BRemove 0
@@ -394,6 +416,11 @@ Function MainClick
   Call IsOpen
   ${If} $0 == 1
     ${NSD_SetText} $LStatus "KJ converter is open. Close it, then try again."
+    Return
+  ${EndIf}
+  ${If} $Online == 1
+    Push $BMain
+    Call DownClick
     Return
   ${EndIf}
   StrCpy $Action "install"
@@ -450,6 +477,27 @@ Function DownClick
   ${NSD_CreateTimer} Tick 300
 FunctionEnd
 
+; GitHub is ahead of this setup: the main button now gets that version
+Function OfferLatest
+  ${If} $Old == ""
+    StrCpy $Online 1
+    ${NSD_SetText} $LStatus "Install downloads the latest version, $Latest."
+    Return
+  ${EndIf}
+  ${VersionCompare} "$Latest" "$Old" $5
+  ${If} $5 == 1
+    StrCpy $Online 1
+    ${NSD_SetText} $LHead "Update available"
+    ${NSD_SetText} $LStatus "Update downloads and installs version $Latest."
+    ShowWindow $BMain ${SW_HIDE}
+    ${NSD_SetText} $BMain "Update"
+    StrCpy $1 $BMain
+    StrCpy $2 $BMainBox
+    Call Center
+    ShowWindow $BMain ${SW_SHOW}
+  ${EndIf}
+FunctionEnd
+
 Function Tick
   IntOp $Ticks $Ticks + 1
   ${If} $Job == "check"
@@ -468,7 +516,7 @@ Function Tick
         ${VersionCompare} "$Latest" "${VERSION}" $5
         ${If} $5 == 1
           StrCpy $4 "$Latest (newer than this setup)"
-          ${NSD_SetText} $LStatus "Version $Latest is out. Choose Download latest to get it."
+          Call OfferLatest
         ${EndIf}
         ${NSD_SetText} $LLatest $4
       ${Else}
@@ -485,7 +533,17 @@ Function Tick
     ${If} ${FileExists} "$Work\err.txt"
       ${NSD_KillTimer} Tick
       StrCpy $Job ""
-      ${NSD_SetText} $LStatus "The download failed. Check your internet connection and try again."
+      StrCpy $5 2
+      ${If} $Old != ""
+        ${VersionCompare} "$Old" "${VERSION}" $5
+      ${EndIf}
+      ${If} $Online == 1
+      ${AndIf} $5 == 2
+        StrCpy $Online 0 ; the main button falls back to the files in this setup
+        ${NSD_SetText} $LStatus "The download failed. The main button now uses version ${VERSION} from this setup."
+      ${Else}
+        ${NSD_SetText} $LStatus "The download failed. Check your internet connection, or try again in a few minutes."
+      ${EndIf}
     ${ElseIf} ${FileExists} "$TEMP\KJ converter update\${ASSET}"
       ${NSD_KillTimer} Tick
       StrCpy $Job ""

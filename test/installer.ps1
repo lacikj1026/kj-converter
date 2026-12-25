@@ -1,5 +1,5 @@
 # Clicks through the setup on Windows: install, update, download, uninstall. Screenshots go to $Shots.
-param([string]$Setup = 'dist\KJ-converter-setup.exe', [string]$Version, [string]$Shots = 'dist\shots', [switch]$Download)
+param([string]$Setup = 'dist\KJ-converter-setup.exe', [string]$Version, [string]$Shots = 'dist\shots', [string]$OldSetup, [string]$OldVersion = '1.0.5')
 $ErrorActionPreference = 'Stop'
 if (-not $Version) { $Version = (Get-Content package.json -Raw | ConvertFrom-Json).version }
 $Setup = (Resolve-Path $Setup).Path
@@ -46,10 +46,23 @@ Set-ItemProperty $key DisplayVersion '1.0.0'
 Open; See 'Update available'; Start-Sleep 4; Shot '4-update'; Click 'Update'; See '*is ready'; [W]::PostMessage((Win), 0x10, 0, 0) | Out-Null; Gone # the window's X
 Check ((Get-ItemProperty $key).DisplayVersion -eq $Version) 'updated'
 Open; See 'KJ converter is installed'; Start-Sleep 4; Shot '5-installed'
-if ($Download) { Click 'Download latest'; Start-Sleep 1; Shot '6-download'; $pid0 = Until { Get-Process | Where-Object { $_.Path -like '*KJ converter update*' } } 'downloaded setup starting' 300; Write-Host 'started:' $pid0.Path; Start-Sleep 2; Stop-Process -Id $pid0.Id -Force; Start-Sleep 1; Open }
 Click 'Uninstall'; See 'Uninstall KJ converter?'; Shot '7-confirm'; Click 'Cancel'; See 'KJ converter is installed'; Click 'Uninstall'; See 'Uninstall KJ converter?'; Click 'Uninstall'; See '*was removed'; Shot '8-removed'; Click 'Close'; Gone
 Check (-not (Test-Path $dir)) 'folder removed'; Check (-not (Test-Path $key)) 'registry entry removed'
 Start-Process $Setup '/S' -Wait; Check (Test-Path "$dir\Uninstall.exe") 'silent install'
 $script:title = 'Uninstall KJ converter'; Start-Process "$dir\Uninstall.exe"; See 'Uninstall KJ converter?'; Shot '9-uninstaller'; Click 'Uninstall'; See '*was removed'; Click 'Close'; Gone
 Check (-not (Test-Path "$dir\KJConverter.exe")) 'uninstaller works'
+
+# An older setup and the app itself must both be able to fetch the release that is live on GitHub.
+$rel = Invoke-RestMethod "https://api.github.com/repos/lacikj1026/kj-converter/releases/latest" -Headers $(if ($env:GH_TOKEN) { @{ Authorization = "Bearer $env:GH_TOKEN" } } else { @{} })
+$live = $rel.tag_name.TrimStart('v')
+if (-not $OldSetup -or -not ($rel.assets | Where-Object name -eq 'KJ-converter-setup.exe')) { Write-Host 'Update test skipped.' } else {
+  Start-Process $OldSetup '/S' -Wait; Check ((Get-ItemProperty $key).DisplayVersion -eq $OldVersion) 'old version installed'
+  $script:title = 'KJ converter setup'; Start-Process $OldSetup; See "Update downloads and installs version $live."; Shot '10-old-setup'; Click 'Update'
+  See 'Downloading*' 60; Shot '11-downloading'; See "KJ converter $live is ready" 300; Shot '12-updated'; Click 'Close'; Gone
+  Check ((Get-ItemProperty $key).DisplayVersion -eq $live) 'updated from an old setup'
+  Start-Process $OldSetup '/S' -Wait
+  node test/update.cjs; if ($LASTEXITCODE) { throw 'in-app update failed' }
+  See "KJ converter $live is ready" 300; Click 'Close'; Gone
+  Check ((Get-ItemProperty $key).DisplayVersion -eq $live) 'updated from inside the app'
+}
 Write-Host 'All good.'
