@@ -1,0 +1,28 @@
+# Publishes the current version with the installer already attached.
+# Start it on the Actions tab: Release > Run workflow.
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run" ]; then echo "::error::The installer for this version is not ready yet. Wait for the Installer run to finish, then try again."; exit 1; fi
+          gh run download "$run" --name KJ-converter-setup --dir out
+          test -s out/KJ-converter-setup.exe
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ -n "$(gh release view "$tag" --json assets --jq '.assets[] | select(.name == "KJ-converter-setup.exe") | .name')" ]; then echo "::error::$tag is already released."; exit 1; fi
+            gh release upload "$tag" out/KJ-converter-setup.exe
+          else
+            gh release create "$tag" out/KJ-converter-setup.exe --target "$GITHUB_SHA" --title "KJ converter ${tag#v}" --generate-notes
+          fi
+          echo "Released $tag: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

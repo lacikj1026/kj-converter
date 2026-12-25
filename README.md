@@ -39,7 +39,7 @@ npm run dist     # build dist/KJ-converter-setup.exe
 npm run test:win # test the built app
 ```
 
-GitHub Actions builds the installer, then tests both the app and the installer on Windows on every push. To release a new version, create a release with a new tag (for example `v1.2.0`); the installer is attached to it a few minutes later.
+GitHub Actions builds the installer, then tests both the app and the installer on Windows on every push. To release a new version, open [Actions > Release](https://github.com/lacikj1026/kj-converter/actions/workflows/release.yml) and choose Run workflow; the release is published with the installer already attached.
 
 ## Built with
 
