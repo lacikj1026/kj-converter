@@ -512,13 +512,13 @@ Function Tick
       ${If} $3 != $2
       ${AndIf} $3 != ""
         StrCpy $Latest $3
-        StrCpy $4 "$Latest"
         ${VersionCompare} "$Latest" "${VERSION}" $5
         ${If} $5 == 1
-          StrCpy $4 "$Latest (newer than this setup)"
+          ${NSD_SetText} $LLatest "$Latest (newer than this setup)"
           Call OfferLatest
+        ${Else}
+          ${NSD_SetText} $LLatest $Latest
         ${EndIf}
-        ${NSD_SetText} $LLatest $4
       ${Else}
         ${NSD_SetText} $LLatest "Could not check"
       ${EndIf}
