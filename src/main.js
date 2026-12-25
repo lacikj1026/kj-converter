@@ -25,7 +25,7 @@ handle('office',async o=>{const f=temp(o.e);if(o.path)await fsp.copyFile(o.path,
   await run(LO,['-env:UserInstallation='+pathToFileURL(path.join(tmp,'lo')).href,'--headless','--norestore','--convert-to',o.ext,'--outdir',tmp,f]);
   fsp.rm(f,{force:true}).catch(()=>{});const out=f.replace(/[^.]+$/,o.ext);return{tmp:out,size:await size(out)}});
 handle('readTmp',async p=>{if(!inTmp(p))throw new Error('forbidden');const b=await fsp.readFile(p);fsp.rm(p,{force:true}).catch(()=>{});return b});
-const home=()=>path.join(app.getPath('downloads'),'KJ converter');
+const home=()=>path.join(app.getPath('desktop'),'KJ converter');
 handle('openDir',async d=>{if(!d)await fsp.mkdir(d=home(),{recursive:true});if(!(await fsp.stat(d).catch(()=>null))?.isDirectory())return'The save folder no longer exists.';return shell.openPath(d)});
 handle('save',async o=>{const dir=o.dest||home();
   let name=path.basename(String(o.name)).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');const e=/\.tar\.gz$/i.test(name)?name.slice(-7):path.extname(name),b=name.slice(0,name.length-e.length);

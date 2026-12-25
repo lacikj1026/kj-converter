@@ -1,7 +1,7 @@
 {
   "name": "kj-converter",
   "productName": "KJ converter",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "File converter for Windows: images, video, audio, documents, PDF, spreadsheets",
   "author": "lacikj1026",
   "private": true,

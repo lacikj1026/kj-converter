@@ -12,7 +12,7 @@ Run the same file again later to update, download the latest version or uninstal
 
 ![KJ converter setup](docs/setup.png)
 
-Converted files are saved to `Downloads\KJ converter`, or to any folder you choose. Existing files are never overwritten.
+Converted files are saved to `Desktop\KJ converter`, or to any folder you choose. Existing files are never overwritten.
 
 ## What it converts
 

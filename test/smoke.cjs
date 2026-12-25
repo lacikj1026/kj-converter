@@ -6,7 +6,7 @@ const { _electron } = require('playwright-core'), fs = require('fs'), os = requi
   const src = { 'crème brûlée.wav': [wav, 'mp3'], 'naïve text.md': ['# Heading\n\nA **café** déjà vu', 'pdf'], 'table.csv': ['name;price\npear;5\n', 'xlsx'], 'drawing.svg': ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="3"/></svg>', 'gif'] };
   for (const n in src) fs.writeFileSync(path.join(dir, n), src[n][0]);
   const app = await _electron.launch({ executablePath: path.resolve(exe || 'dist/win-unpacked/KJConverter.exe'), args: process.env.KJ_ARGS ? process.env.KJ_ARGS.split(' ') : [] });
-  await app.evaluate(({ app }, d) => app.setPath('downloads', d), dir);
+  await app.evaluate(({ app }, d) => app.setPath('desktop', d), dir);
   const w = await app.firstWindow(), names = Object.keys(src);
   await w.setInputFiles('#file', names.map(n => path.join(dir, n)));
   const sel = await w.$$('#list select');
