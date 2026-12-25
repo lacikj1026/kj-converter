@@ -2,7 +2,10 @@
 # Start it on the Actions tab: Release > Run workflow.
 name: Release
 on:
-  workflow_dispatch:
+  workflow_run:
+    workflows: [Installer]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: write
   actions: read
