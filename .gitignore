@@ -3,3 +3,5 @@ dist/
 bin-win/
 bin-linux/
 *.log
+gta/bin/
+gta/obj/

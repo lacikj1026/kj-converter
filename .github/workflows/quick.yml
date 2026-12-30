@@ -1,17 +1,19 @@
-name: Installer test
+name: GTA test
 on: { push: { branches: [installer-test] } }
 jobs:
   t:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: choco install nsis -y --no-progress
-      - run: |
-          New-Item -ItemType Directory pay\resources,dist -Force | Out-Null
-          Copy-Item C:\Windows\System32\timeout.exe pay\KJConverter.exe
-          $b = New-Object byte[] 60MB; (New-Object Random).NextBytes($b); [IO.File]::WriteAllBytes("$pwd\pay\resources\a.bin", $b)
-          cd build; & 'C:\Program Files (x86)\NSIS\makensis.exe' /INPUTCHARSET UTF8 /V2 /DVERSION=1.1.0 /DASSET=KJ-converter-telepito.exe /DPAYLOAD=..\pay installer.nsi
-      - run: ./test/installer.ps1 -Version 1.1.0 -Download
-      - if: always()
-        run: Get-ChildItem dist\shots\*.png | ForEach-Object { $s=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_)); for($i=0;$i -lt $s.Length;$i+=3000){ Write-Host ('IMG '+$_.BaseName+' '+$s.Substring($i,[Math]::Min(3000,$s.Length-$i))) } }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - shell: bash
+        run: |
+          for p in codewalker.core/1.0.3/@CW@ sharpdx/4.2.0/@SD@ sharpdx.mathematics/4.2.0/@SM@; do IFS=/ read n v m <<< "$p"; curl -sSfL -o x.nupkg https://api.nuget.org/v3-flatcontainer/$n/$v/$n.$v.nupkg; h=$(sha256sum x.nupkg | cut -d' ' -f1); echo "HASH $m $h"; unzip -l x.nupkg | grep dll; sed -i "s/$m/$h/" src/gta-lib.js; done
+      - run: npm ci
+      - run: npm run ffmpeg -- win32
+      - run: dotnet build gta -c Release -o bin-win/gta
+      - run: Get-ChildItem bin-win -Recurse | ForEach-Object { "FILE $($_.FullName) $($_.Length)" }
+      - run: npx electron-builder --win dir --x64 -c.compression=store
+      - run: python test/gta/make.py gta-samples; node test/gta.cjs gta-samples

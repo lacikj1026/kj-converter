@@ -1,39 +1,47 @@
 # KJ converter
 
-Fájlkonvertáló Windowsra. Behúzod a fájlokat, kiválasztod, mi legyen belőlük, és kész. Minden a saját gépeden történik, a fájlok nem kerülnek fel az internetre.
+A file converter for Windows. Drop your files in, pick what they should become, done. Everything runs on your own computer; your files are never uploaded. The app only goes online to look for updates, and once to fetch the library for GTA V files.
 
-![KJ converter](docs/kepernyo.png)
+![KJ converter](docs/screenshot.png)
 
-## Letöltés
+## Download
 
-A telepítő a **Releases** oldalon van: `KJ-converter-telepito.exe` (64 bites Windows). Nincs digitálisan aláírva, ezért a Windows figyelmeztethet: További információ → Futtatás mindenképpen.
+Get `KJ-converter-setup.exe` (64-bit Windows) from the [latest release](https://github.com/lacikj1026/kj-converter/releases/latest). It is not code signed, so Windows may show a warning: More info → Run anyway.
 
-## Mit tud
+When a new version is out, an Update button appears in the app. You can also run any setup file again, even an old one: it finds the latest version on GitHub and can update, reinstall or uninstall.
 
-| Miből | Mi lehet |
+![KJ converter setup](docs/setup.png)
+
+Converted files are saved to `Desktop\KJ converter`, or to any folder you choose. Existing files are never overwritten.
+
+## What it converts
+
+| From | To |
 |---|---|
-| Kép (PNG, JPG, HEIC, PSD, SVG…) | PNG, JPG, WEBP, AVIF, GIF, BMP, ICO, TIFF, SVG, PDF, DOCX, HTML, MP4, WEBM |
-| Videó | MP4, WEBM, MKV, MOV, AVI, WMV, FLV, MPG, GIF, állókép, bármelyik hangformátum |
-| Hang | MP3, WAV, OGG, OPUS, FLAC, M4A, AAC, WMA, AIFF, MP4 |
-| PDF, DOCX, ODT, RTF, EPUB, PPTX, HTML, MD, TXT | PDF, DOCX, ODT, RTF, EPUB, HTML, MD, TXT, képek |
-| XLSX, XLS, ODS, CSV, TSV, JSON, YAML, XML | egymás között, PDF, DOCX |
-| SRT, VTT, ASS | egymás között és dokumentumba |
+| Images (PNG, JPG, HEIC, PSD, SVG…) | PNG, JPG, WEBP, AVIF, GIF, BMP, ICO, TIFF, SVG, PDF, DOCX, HTML, MP4, WEBM |
+| Video | MP4, WEBM, MKV, MOV, AVI, WMV, FLV, MPG, GIF, still image, any audio format below |
+| Audio | MP3, WAV, OGG, OPUS, FLAC, M4A, AAC, WMA, AIFF, MP4 |
+| PDF, DOCX, ODT, RTF, EPUB, PPTX, HTML, MD, TXT | PDF, DOCX, ODT, RTF, EPUB, HTML, MD, TXT, images |
+| XLSX, XLS, ODS, CSV, TSV, JSON, YAML, XML | each other, plus PDF and DOCX |
+| SRT, VTT, ASS | each other, plus documents |
+| GTA V / FiveM: YTD, YFT, YDD, YDR and their XML | binary to XML and back, YFT/YDD/YDR to YDD or YDR, embedded textures to YTD, PNG or DDS |
 | ZIP, TAR, GZ | ZIP, TAR, TAR.GZ |
 
-Ha a gépen van LibreOffice, a Word, Excel és PowerPoint fájlokból pontos tördelésű PDF készül, és a régi DOC és PPT is megnyitható.
+It can also merge several images and PDFs into one PDF. If LibreOffice is installed, Word, Excel and PowerPoint files keep their layout in PDF, and old DOC and PPT files open too.
 
-## Fejlesztés
+## Development
 
-Node.js 22 kell hozzá, a telepítőhöz pedig [NSIS](https://nsis.sourceforge.io).
+You need Node.js 22, and [NSIS](https://nsis.sourceforge.io) to build the installer.
 
 ```
 npm install
-npm start        # indítás
-npm run dist     # telepítő: dist/KJ-converter-telepito.exe
+npm start        # run the app
+npm run dist     # build dist/KJ-converter-setup.exe
+npm run test:win # test the built app
 ```
 
-A GitHub Actions minden feltöltésnél elkészíti és kipróbálja a telepítőt. Új kiadás: a Releases oldalon hozz létre egyet új címkével (például `v1.0.1`), a telepítő pár perc múlva magától mellé kerül.
+GitHub Actions builds the installer, then tests both the app and the installer on Windows on every push. To release a new version, open [Actions > Release](https://github.com/lacikj1026/kj-converter/actions/workflows/release.yml) and choose Run workflow; the release is published with the installer already attached.
 
-## Felhasznált programok
+## Built with
 
-Electron, FFmpeg (GPL), pdf.js, pdfmake, pdf-lib, docx, mammoth, SheetJS, JSZip, marked, turndown, js-yaml, heic2any, UTIF, pako, ImageTracer, Archivo betűtípus (OFL). Mindegyikre a saját licence érvényes.
+Electron, FFmpeg (GPL), pdf.js, pdfmake, pdf-lib, docx, mammoth, SheetJS, JSZip, marked, turndown, js-yaml, heic2any, UTIF, pako, CodeWalker.Core by dexyfex (downloaded from nuget.org on first use, not included), ImageTracer and the Geist Mono typeface (OFL). Each is covered by its own license.
