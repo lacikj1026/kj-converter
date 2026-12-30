@@ -24,12 +24,32 @@ handle('ff',async o=>{const i=await input(o),out=o.ext?temp(o.ext):null;let dur=
 handle('office',async o=>{const f=temp(o.e);if(o.path)await fsp.copyFile(o.path,f);else await fsp.writeFile(f,o.data);
   await run(LO,['-env:UserInstallation='+pathToFileURL(path.join(tmp,'lo')).href,'--headless','--norestore','--convert-to',o.ext,'--outdir',tmp,f]);
   fsp.rm(f,{force:true}).catch(()=>{});const out=f.replace(/[^.]+$/,o.ext);return{tmp:out,size:await size(out)}});
+// ---- GTA V files ----
+const GTA=!app.isPackaged&&process.env.KJ_GTA_DEV?['dotnet',process.env.KJ_GTA_DEV]:[path.join(path.dirname(FF),'gta','kj-gta.exe')];
+handle('gta',async o=>{let lib='-';
+  if(app.isPackaged)try{lib=await require('./gta-lib')(app.getPath('userData'),(u)=>net.fetch(u))}
+    catch(x){return{error:'The first GTA V conversion needs the internet to download the CodeWalker library ('+x.message+').'}}
+  const i=await input({...o,e:o.type}),dir=path.join(tmp,'gta'+(++n)),t=o.target==='png'?'dds':o.target;
+  const r=await run(GTA[0],[...GTA.slice(1),lib,i.file,o.type,t,dir,o.name]);if(i.drop)fsp.rm(i.file,{force:true}).catch(()=>{});
+  if(r.code!==0){fsp.rm(dir,{recursive:true,force:true}).catch(()=>{});return{error:/^KJ: (.*)$/m.exec(r.log)?.[1]||'This file could not be converted. It may be damaged or locked.',log:r.log}}
+  if(o.target==='png')for(const f of await fsp.readdir(dir)){const s=path.join(dir,f),p=s.replace(/\.dds$/,'.png');
+    if((await run(FF,['-hide_banner','-nostdin','-y','-i',s,'-frames:v','1',p])).code===0)await fsp.rm(s);else await fsp.rm(p,{force:true})}
+  const list=(await fsp.readdir(dir,{withFileTypes:true,recursive:true})).filter(f=>f.isFile()),sizes=await Promise.all(list.map(f=>size(path.join(f.parentPath,f.name))));
+  if(!list.length)return{error:'Nothing could be converted from this file.'};
+  if(list.length===1){const f=list[0],to=temp(path.extname(f.name).slice(1));await fsp.rename(path.join(f.parentPath,f.name),to);return{tmp:to,size:sizes[0],name:f.name}}
+  return{dir,size:sizes.reduce((a,b)=>a+b,0),xml:list.find(f=>f.name.endsWith('.xml'))?.name}});
+// an XML goes next to a folder of its textures, with the same name; anything else becomes one folder
+async function saveDir(o,dir){if(!inTmp(o.dir))throw new Error('forbidden');const there=p=>fsp.stat(p).then(()=>true,()=>false);
+  const ext=o.xml?/\.\w+\.xml$/.exec(o.xml)[0]:'',b=o.xml?o.xml.slice(0,-ext.length):o.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');
+  for(let i=1;;i++){const s=i===1?b:`${b} (${i})`,folder=path.join(dir,s),file=path.join(dir,s+ext);if(await there(folder)||(ext&&await there(file)))continue;
+    if(ext){await fsp.cp(path.join(o.dir,b),folder,{recursive:true});await fsp.copyFile(path.join(o.dir,o.xml),file,fs.constants.COPYFILE_EXCL)}else await fsp.cp(o.dir,folder,{recursive:true});
+    fsp.rm(o.dir,{recursive:true,force:true}).catch(()=>{});const p=ext?file:folder;saved.add(p);return{path:p,name:path.basename(p),size:o.size}}}
 handle('readTmp',async p=>{if(!inTmp(p))throw new Error('forbidden');const b=await fsp.readFile(p);fsp.rm(p,{force:true}).catch(()=>{});return b});
 const home=()=>path.join(app.getPath('desktop'),'KJ converter');
 handle('openDir',async d=>{if(!d)await fsp.mkdir(d=home(),{recursive:true});if(!(await fsp.stat(d).catch(()=>null))?.isDirectory())return'The save folder no longer exists.';return shell.openPath(d)});
 handle('save',async o=>{const dir=o.dest||home();
-  let name=path.basename(String(o.name)).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');const e=/\.tar\.gz$/i.test(name)?name.slice(-7):path.extname(name),b=name.slice(0,name.length-e.length);
-  try{if(!o.dest)await fsp.mkdir(dir,{recursive:true});for(let i=1;;i++){const p=path.join(dir,i===1?name:`${b} (${i})${e}`);
+  let name=path.basename(String(o.name)).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');const e=/(\.tar\.gz|\.y(td|ft|dd|dr)\.xml)$/i.exec(name)?.[0]||path.extname(name),b=name.slice(0,name.length-e.length);
+  try{if(!o.dest)await fsp.mkdir(dir,{recursive:true});if(o.dir)return await saveDir(o,dir);for(let i=1;;i++){const p=path.join(dir,i===1?name:`${b} (${i})${e}`);
     try{if(o.tmp){if(!inTmp(o.tmp))throw new Error('forbidden');await fsp.copyFile(o.tmp,p,fs.constants.COPYFILE_EXCL);fsp.rm(o.tmp,{force:true}).catch(()=>{})}else await fsp.writeFile(p,o.data,{flag:'wx'});
       saved.add(p);return{path:p,name:path.basename(p),size:await size(p)}}
     catch(x){if(x.code!=='EEXIST')throw x}}}

@@ -1,6 +1,6 @@
 # KJ converter
 
-A file converter for Windows. Drop your files in, pick what they should become, done. Everything runs on your own computer; your files are never uploaded. The app only goes online to look for updates.
+A file converter for Windows. Drop your files in, pick what they should become, done. Everything runs on your own computer; your files are never uploaded. The app only goes online to look for updates, and once to fetch the library for GTA V files.
 
 ![KJ converter](docs/screenshot.png)
 
@@ -24,6 +24,7 @@ Converted files are saved to `Desktop\KJ converter`, or to any folder you choose
 | PDF, DOCX, ODT, RTF, EPUB, PPTX, HTML, MD, TXT | PDF, DOCX, ODT, RTF, EPUB, HTML, MD, TXT, images |
 | XLSX, XLS, ODS, CSV, TSV, JSON, YAML, XML | each other, plus PDF and DOCX |
 | SRT, VTT, ASS | each other, plus documents |
+| GTA V / FiveM: YTD, YFT, YDD, YDR and their XML | binary to XML and back, YFT/YDD/YDR to YDD or YDR, embedded textures to YTD, PNG or DDS |
 | ZIP, TAR, GZ | ZIP, TAR, TAR.GZ |
 
 It can also merge several images and PDFs into one PDF. If LibreOffice is installed, Word, Excel and PowerPoint files keep their layout in PDF, and old DOC and PPT files open too.
@@ -43,4 +44,4 @@ GitHub Actions builds the installer, then tests both the app and the installer o
 
 ## Built with
 
-Electron, FFmpeg (GPL), pdf.js, pdfmake, pdf-lib, docx, mammoth, SheetJS, JSZip, marked, turndown, js-yaml, heic2any, UTIF, pako, ImageTracer and the Geist Mono typeface (OFL). Each is covered by its own license.
+Electron, FFmpeg (GPL), pdf.js, pdfmake, pdf-lib, docx, mammoth, SheetJS, JSZip, marked, turndown, js-yaml, heic2any, UTIF, pako, CodeWalker.Core by dexyfex (downloaded from nuget.org on first use, not included), ImageTracer and the Geist Mono typeface (OFL). Each is covered by its own license.

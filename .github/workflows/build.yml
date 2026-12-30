@@ -17,6 +17,10 @@ jobs:
       - run: choco install nsis -y --no-progress
       - run: npm run dist
       - run: npm run test:win
+      - name: Test GTA V files
+        run: |
+          python test/gta/make.py gta-samples
+          node test/gta.cjs gta-samples
       - name: Build a small setup that claims to be an old version
         run: |
           New-Item -ItemType Directory old | Out-Null; Copy-Item C:\Windows\System32\timeout.exe old\KJConverter.exe

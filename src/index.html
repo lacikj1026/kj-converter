@@ -81,6 +81,7 @@ html,body{height:100%}body{display:grid;grid-template-rows:44px minmax(0,1fr) au
 <div class="notes">
 <p>Only conversions that make sense are listed: an MP3 cannot become a Word file. Any file can be turned into ZIP, TAR.GZ or Base64.</p>
 <p>PDF to Word carries over the text, not the exact layout. Pages of a scanned PDF are added as images. Images are left out of ODT and RTF files.</p>
+<p>GTA V: textures of a model are saved in a folder next to its XML; keep them together. PNG and YTD take only the textures stored inside the file. A YFT needs physics, so it can be made only from YFT XML. Files locked by FiveM escrow and GTA V Enhanced files cannot be converted. Uses the CodeWalker library by dexyfex, downloaded on first use.</p>
 <p id="lo">Word and PowerPoint files keep their exact layout in PDF only if LibreOffice (free) is installed. Without it, the PDF has a simpler layout.</p>
 </div></section>
 
@@ -115,18 +116,23 @@ pdf:{n:'PDF',in:['pdf'],out:[['Document',D],['Pages as images',S('png jpg webp')
 doc:{n:'Document',in:S('docx odt rtf epub pptx html htm md markdown txt log'),out:[['Document',D],['Pages as images',S('png jpg')]]},
 sheet:{n:'Spreadsheet',in:S('xlsx xlsm xls ods csv tsv'),out:[['Spreadsheet',T],['Data',J],['Document',D],['Pages as images',S('png jpg')]]},
 data:{n:'Data',in:S('json yaml yml xml'),out:[['Data',J],['Spreadsheet',T],['Document',D]]},
+gta:{n:'GTA V / FiveM',in:S('ytd yft ydd ydr'),out:[['GTA V',S('xml ytd yft ydd ydr')],['Textures',S('png dds')]]},
 sub:{n:'Subtitles',in:S('srt vtt ass ssa'),out:[['Subtitles',S('srt vtt ass')],['Document',D]]},
 arch:{n:'Archive',in:S('zip tar gz tgz'),out:[['Archive',S('zip tar tgz')]]},
 any:{n:'Other file',in:[],out:[]}};
 const ALIAS={jpeg:'jpg',jfif:'jpg',tif:'tiff',htm:'html',markdown:'md',yml:'yaml',aif:'aiff',mpeg:'mpg',oga:'ogg'};
 const AGAIN=S('jpg png webp gif mp4 webm mp3');
-const DEF={image:'jpg',video:'mp4',audio:'mp3',pdf:'docx',doc:'pdf',sheet:'csv',data:'csv',sub:'vtt',arch:'zip',any:'zip'};
+const DEF={image:'jpg',video:'mp4',audio:'mp3',pdf:'docx',doc:'pdf',sheet:'csv',data:'csv',sub:'vtt',arch:'zip',any:'zip',gta:'xml'};
 const FIRST={jpg:'png',mp4:'mp3',mp3:'wav',csv:'xlsx',json:'xlsx',vtt:'srt',zip:'tar'};
 const extOf=n=>(/\.([^.\/]+)$/.exec(n)||[,''])[1].toLowerCase(),base=n=>n.replace(/\.[^.]+$/,'')||n;
 let LO=false,SEP=',';
-const kindOf=e=>Object.keys(K).find(k=>K[k].in.includes(e))||'any';
+const kindOf=e=>/^y(td|ft|dd|dr)\.xml$/.test(e)?'gta':Object.keys(K).find(k=>K[k].in.includes(e))||'any';
+/* models can lose parts on the way, textures cannot become models */
+const GT={ytd:['ytd'],yft:S('yft ydd ydr ytd'),ydd:S('ydd ydr ytd'),ydr:S('ydr ydd ytd')};
+const ROOT={TextureDictionary:'ytd.xml',Fragment:'yft.xml',DrawableDictionary:'ydd.xml',Drawable:'ydr.xml'},gtaXml=new WeakMap,extF=f=>gtaXml.get(f)||extOf(f.name);
+async function sniff(f){if(extOf(f.name)==='xml'){const m=/<([A-Za-z]\w*)/.exec((await f.slice(0,4096).text()).replace(/<!--[\s\S]*?-->/g,''));if(ROOT[m?.[1]])gtaXml.set(f,ROOT[m[1]])}}
 function targets(kind,e){e=ALIAS[e]||e;
- const g=K[kind].out.map(([n,l])=>[n,l.filter(x=>x!==e||AGAIN.includes(x))]);
+ const g=(kind==='gta'?[['GTA V',[...(e.endsWith('.xml')?[]:['xml']),...GT[e.slice(0,3)]]],['Textures',S('png dds')]]:K[kind].out).map(([n,l])=>[n,l.filter(x=>x!==e||AGAIN.includes(x))]);
  g.push(['Any file',S('zip tgz base64').filter(x=>x!==e&&!(kind==='arch'&&x!=='base64'))]);return g.filter(x=>x[1].length)}
 const label=(t,e)=>t==='base64'?'Base64 text':t==='tgz'?'TAR.GZ':t.toUpperCase()+(t===(ALIAS[e]||e)?' (recompress)':'');
 const kb=n=>n<1e3?n+' B':n<1e6?(n/1e3).toFixed(0)+' kB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
@@ -368,12 +374,14 @@ async function fromArch(f,e,t,say){let es;if(e==='zip'){const z=await unzip(f);e
  if(!es.length)throw new AppError('The archive is empty.');return pack(es,t,say)}
 
 async function office(f,e,t,say){say(null,'LibreOffice is working');const r=await app.office({...await src(f),e,ext:t});if(cur?.stop)throw new AppError('Stopped');if(!r.size)throw new AppError('LibreOffice could not convert this file.');return r}
-async function convert(f,t,say){const e=extOf(f.name),k=kindOf(e);
+async function fromGta(f,e,t,say){say(null,'Converting');let name=base(f.name);if(e.endsWith('.xml'))name=name.replace(/\.y(td|ft|dd|dr)$/i,'');
+ const r=await app.gta({...await src(f),type:e,target:t,name});if(cur?.stop)throw new AppError('Stopped');if(r.error){if(r.log)console.warn(r.log);throw new AppError(r.error)}return r.dir?{...r,name:`${name}-${t}`}:r}
+async function convert(f,t,say){const e=extF(f),k=kindOf(e);
  if(LO&&/^(doc|ppt|docx|odt|rtf|pptx|odp|xlsx|xls|ods)$/.test(e)&&S('pdf png jpg').includes(t)){const r=await office(f,e,'pdf',say);return t==='pdf'?r:pdfImages(await blobFrom(r),t,base(f.name),say)}
  if(LO&&/^(doc|ppt|odp)$/.test(e)&&D.includes(t)){const m=e==='doc'?'docx':'pptx';const r=await office(f,e,m,say);if(t===m)return r;return docOut(await docHtml(await blobFrom(r),m),t,f,say)}
  if(t==='base64')return new Blob([(await dataUrl(f)).split(',')[1]||''],{type:'text/plain'});
  if(k!=='arch'&&(t==='zip'||t==='tgz'))return pack([[f.name,f]],t,say);
- if(k==='image')return fromImage(f,e,t,say);if(k==='video')return fromVideo(f,e,t,say);if(k==='audio')return fromAudio(f,e,t,say);
+ if(k==='gta')return fromGta(f,e,t,say);if(k==='image')return fromImage(f,e,t,say);if(k==='video')return fromVideo(f,e,t,say);if(k==='audio')return fromAudio(f,e,t,say);
  if(k==='pdf')return S('png jpg webp').includes(t)?pdfImages(f,t,base(f.name),say):writeDoc(await pdfHtml(f,say),t,base(f.name),say);
  if(k==='doc')return docOut(await docHtml(f,e),t,f,say);if(k==='sheet')return fromSheet(f,e,t,say);if(k==='data')return fromData(f,e,t,say);if(k==='sub')return fromSub(f,e,t,say);if(k==='arch')return fromArch(f,e,t,say)}
 
@@ -381,27 +389,27 @@ async function convert(f,t,say){const e=extOf(f.name),k=kindOf(e);
 let items=[],cur=null,busy=false;
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 function options(sel,groups,e,val){sel.replaceChildren(...groups.map(([n,l])=>{const g=el('optgroup');g.label=n;g.append(...l.map(t=>el('option',{value:t,textContent:label(t,e)})));return g}));if(val)sel.value=val}
-function add(files){for(const f of files){const e=extOf(f.name),k=kindOf(e),n=ALIAS[e]||e,g=targets(k,e),all=g.flatMap(x=>x[1]);let t=DEF[k];if(t===n)t=FIRST[t]||all[0];if(!all.includes(t))t=all[0];
+async function add(files){for(const f of[...files]){await sniff(f);const e=extF(f),k=kindOf(e),n=ALIAS[e]||e,g=targets(k,e),all=g.flatMap(x=>x[1]);let t=e.endsWith('.xml')?e.slice(0,3):DEF[k];if(t===n)t=FIRST[t]||all[0];if(!all.includes(t))t=all[0];
   const it={f,e,k,t,s:'new'};it.ui=row(it,g);items.push(it);$('list').append(it.ui.li)}draw()}
 function row(it,g){const u={};u.sel=el('select',{ariaLabel:'Convert to: '+it.f.name});options(u.sel,g,it.e,it.t);u.sel.onchange=()=>{it.t=u.sel.value;it.s='new';draw()};
  u.st=el('div',{className:'st'});u.bar=el('i');u.pg=el('div',{className:'pg'},u.bar);u.btn=el('button',{className:'act',onclick:()=>it.s==='done'?app.show(it.path):it===cur?stop():(it.s='queued',draw(),pump())});
  u.x=el('button',{className:'x',ariaLabel:'Remove: '+it.f.name,textContent:'×',onclick:()=>{if(it===cur)stop();items=items.filter(x=>x!==it);u.li.remove();draw()}});
- u.li=el('li',{},el('div',{className:'ext',textContent:(it.e||'?').slice(0,5).toUpperCase()}),el('div',{className:'inf'},el('div',{className:'nm',textContent:it.f.name,title:it.f.name}),u.st,u.pg),u.sel,u.btn,u.x);return u}
+ u.li=el('li',{},el('div',{className:'ext',textContent:(it.e.split('.').pop()||'?').slice(0,5).toUpperCase()}),el('div',{className:'inf'},el('div',{className:'nm',textContent:it.f.name,title:it.f.name}),u.st,u.pg),u.sel,u.btn,u.x);return u}
 function sheet(id,t){t=t==='base64'?'B64':t.toUpperCase();$(id).textContent=t;$(id).classList.toggle('long',t.length>4)}
 function draw(){const has=items.length>0;document.body.classList.toggle('has',has);$('work').hidden=!has;$('demo').hidden=has;$('sayh').textContent=has?'Drop more files anywhere in this window':'Drop files to convert';$('pick').textContent=has?'Add files':'Choose files';$('pick').className=has?'':'go';$('all').disabled=!has;
  for(const it of items){const u=it.ui,on=it.s==='running';u.sel.disabled=on||it.s==='queued';u.pg.hidden=!on;u.st.className='st'+(it.s==='error'?' bad':'');
   u.st.textContent=it.s==='done'?`Saved: ${it.name} (${kb(it.f.size)} → ${kb(it.size)})`:it.s==='error'?'Error: '+it.err:it.s==='queued'?'In queue':on?it.note||'Working':`${K[it.k].n}, ${kb(it.f.size)}`;
   u.btn.textContent=it.s==='done'?'Show file':on?'Stop':it.s==='error'?'Retry':'Convert';u.btn.className='act'+(it.s==='done'?' go':'');u.btn.disabled=it.s==='queued'}
- if(has){const i=cur||items[0];sheet('sa',i.e||'?');sheet('sb',i.t);
+ if(has){const i=cur||items[0];sheet('sa',i.e.split('.').pop()||'?');sheet('sb',i.t);
   const un=[],m={};for(const it of items)for(const[n,l]of targets(it.k,it.e)){m[n]??=(un.push([n,[]]),un.at(-1)[1]);l.forEach(t=>m[n].includes(t)||m[n].push(t))}
   const key=JSON.stringify(un);if($('all').dataset.k!==key){options($('all'),un,'');$('all').prepend(el('option',{value:'',textContent:'Select…'}));$('all').value='';$('all').dataset.k=key}}
  $('run').disabled=busy||!items.some(i=>i.s==='new'||i.s==='error');$('merge').hidden=items.filter(i=>i.k==='image'||i.k==='pdf').length<2;$('merge').disabled=busy;$('clear').disabled=busy||!has}
 function sayer(it){let last=0;return(p,n)=>{it.note=n+(p!=null&&n==='Converting'?` ${Math.round(p*100)}%`:'');const now=Date.now();if(now-last<80&&p!==1)return;last=now;it.ui.st.textContent=it.note;it.ui.pg.classList.toggle('ind',p==null);it.ui.bar.style.width=p==null?'':p*100+'%'}}
-async function store(o,name){const r=await app.save({...(o.tmp?{tmp:o.tmp}:{data:new Uint8Array(await o.arrayBuffer())}),name,dest:$('dest').value});if(r.error)throw new AppError(r.error);return r}
+async function store(o,name){const r=await app.save({...(o.dir?{dir:o.dir,xml:o.xml,size:o.size}:o.tmp?{tmp:o.tmp}:{data:new Uint8Array(await o.arrayBuffer())}),name,dest:$('dest').value});if(r.error)throw new AppError(r.error);return r}
 async function pump(){if(busy)return;busy=true;
  for(let it;it=items.find(i=>i.s==='queued');){cur=it;it.stop=false;it.s='running';it.note='';it.ui.pg.classList.add('ind');it.ui.bar.style.width='';draw();await new Promise(r=>setTimeout(r,30));
   try{if(!it.f.size)throw new AppError('The file is empty.');const say=it.say=sayer(it);let o=await convert(it.f,it.t,say);if(it.stop)throw new AppError('Stopped');const b=base(it.f.name).replace(/\.tar$/i,'');
-   if(o.zip){o=await zip(o.zip,sayer(it));it.name=`${b}-${it.t}.zip`}else it.name=it.t==='base64'?it.f.name+'.base64.txt':it.t==='tgz'?b+'.tar.gz':it.t==='zip'&&it.k!=='arch'?it.f.name+'.zip':b+'.'+it.t;
+   if(o.name)it.name=o.name;else if(o.zip){o=await zip(o.zip,sayer(it));it.name=`${b}-${it.t}.zip`}else it.name=it.t==='base64'?it.f.name+'.base64.txt':it.t==='tgz'?b+'.tar.gz':it.t==='zip'&&it.k!=='arch'?it.f.name+'.zip':b+'.'+it.t;
    say(null,'Saving');Object.assign(it,await store(o,it.name));it.s='done'}catch(x){if(!(x instanceof AppError))console.error(x);it.err=x instanceof AppError?x.message:'Failed: '+(x?.message||x);it.s='error'}
   cur=null;draw()}
  busy=false;draw()}
