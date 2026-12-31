@@ -10,7 +10,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - shell: bash
         run: |
-          for p in codewalker.core/1.0.3/@CW@ sharpdx/4.2.0/@SD@ sharpdx.mathematics/4.2.0/@SM@; do IFS=/ read n v m <<< "$p"; curl -sSfL -o x.nupkg https://api.nuget.org/v3-flatcontainer/$n/$v/$n.$v.nupkg; h=$(sha256sum x.nupkg | cut -d' ' -f1); echo "HASH $m $h"; unzip -l x.nupkg | grep dll; sed -i "s/$m/$h/" src/gta-lib.js; done
+          for p in codewalker.core/1.0.3/@CW@ sharpdx/4.2.0/@SD@ sharpdx.mathematics/4.2.0/@SM@; do IFS=/ read n v m <<< "$p"; curl -sSfL -o x.nupkg https://api.nuget.org/v3-flatcontainer/$n/$v/$n.$v.nupkg; h=$(sha256sum x.nupkg | cut -d' ' -f1); echo "HASH $m $h"; 7z l x.nupkg | grep -i "dll" || true; sed -i "s/$m/$h/" src/gta-lib.js; done
       - run: npm ci
       - run: npm run ffmpeg -- win32
       - run: dotnet build gta -c Release -o bin-win/gta
