@@ -2,9 +2,9 @@
 // it is downloaded from nuget.org the first time a GTA V file is converted, and checked against these hashes.
 const path=require('path'),fsp=require('fs').promises,zlib=require('zlib'),{createHash}=require('crypto');
 const PACKAGES=[
-  ['codewalker.core','1.0.3','CodeWalker.Core.dll','@CW@'],
-  ['sharpdx','4.2.0','SharpDX.dll','@SD@'],
-  ['sharpdx.mathematics','4.2.0','SharpDX.Mathematics.dll','@SM@']];
+  ['codewalker.core','1.0.3','CodeWalker.Core.dll','3de63d8e6e0589e28b1c5d6ce269ddd02a92103c87d0ef3ecdb86c3be8414660'],
+  ['sharpdx','4.2.0','SharpDX.dll','117126040200faaa118f1312ad5a5b1e7d067c90abf6e726f18b6d1635216fc3'],
+  ['sharpdx.mathematics','4.2.0','SharpDX.Mathematics.dll','cb107f2b73c7982a31a7f9dd2e74c1c262f7b79e8b40344053a22f2ad8f1d594']];
 // a .nupkg is a zip: find the netstandard (or closest) build of the dll
 function pick(b,dll){
   let e=b.length-22;while(e>=0&&b.readUInt32LE(e)!==0x06054b50)e--;if(e<0)throw new Error('damaged package');

@@ -8,12 +8,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - shell: bash
-        run: |
-          for p in codewalker.core/1.0.3/@CW@ sharpdx/4.2.0/@SD@ sharpdx.mathematics/4.2.0/@SM@; do IFS=/ read n v m <<< "$p"; curl -sSfL -o x.nupkg https://api.nuget.org/v3-flatcontainer/$n/$v/$n.$v.nupkg; h=$(sha256sum x.nupkg | cut -d' ' -f1); echo "HASH $m $h"; 7z l x.nupkg | grep -i "dll" || true; sed -i "s/$m/$h/" src/gta-lib.js; done
       - run: npm ci
       - run: npm run ffmpeg -- win32
       - run: dotnet build gta -c Release -o bin-win/gta
       - run: Get-ChildItem bin-win -Recurse | ForEach-Object { "FILE $($_.FullName) $($_.Length)" }
-      - run: npx electron-builder --win dir --x64 -c.compression=store
+      - run: npx electron-builder --win dir --x64
       - run: python test/gta/make.py gta-samples; node test/gta.cjs gta-samples
